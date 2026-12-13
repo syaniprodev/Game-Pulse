@@ -11,8 +11,20 @@ object NotificationChannels {
     fun create(context: Context) {
         context.getSystemService(NotificationManager::class.java).createNotificationChannels(
             listOf(
-                NotificationChannel(RESOURCE_ALERTS, "Resource alerts", NotificationManager.IMPORTANCE_DEFAULT),
-                NotificationChannel(UPGRADE_ALERTS, "Upgrade alerts", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(
+                    RESOURCE_ALERTS,
+                    "Resource alerts",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = "Resin and Waveplate threshold reminders (80%, 90%, 100%)."
+                },
+                NotificationChannel(
+                    UPGRADE_ALERTS,
+                    "Upgrade alerts",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = "Clash of Clans builder, laboratory, pet and Builder Base completion reminders."
+                }
             )
         )
     }

@@ -1,6 +1,8 @@
 package com.gamepulse.ui
 
 import android.Manifest
+import android.app.Activity
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -85,6 +87,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.gamepulse.MainActivity
+import com.gamepulse.core.notification.NotificationChannels
+import com.gamepulse.core.notification.ReminderRequestCodeStore
 import com.gamepulse.core.notification.ReminderScheduler
 import com.gamepulse.core.security.KeystoreSecretCodec
 import com.gamepulse.core.time.Clock
@@ -157,6 +162,13 @@ private enum class AppTab(val label: String, val glyph: String) {
     SETTINGS("Settings", "âš™")
 }
 
+private fun tabForGame(gameName: String?): AppTab = when (gameName) {
+    Game.GENSHIN.name -> AppTab.GENSHIN
+    Game.WUTHERING_WAVES.name -> AppTab.WUWA
+    Game.CLASH_OF_CLANS.name -> AppTab.CLASH
+    else -> AppTab.HOME
+}
+
 private enum class ThemeMode(val label: String) {
     SYSTEM("System"), LIGHT("Light"), DARK("Dark")
 }
@@ -197,19 +209,28 @@ fun GamePulseApp() {
     val upgradeTimers by timersFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val reminderScheduler = remember(context) { ReminderScheduler(context) }
-    LaunchedEffect(reminderScheduler, snapshotsFlow, timersFlow) {
+    val requestCodeStore = remember(context) { ReminderRequestCodeStore(context) }
+    LaunchedEffect(reminderScheduler, requestCodeStore, snapshotsFlow, timersFlow) {
         combine(snapshotsFlow, timersFlow) { resourceSnapshots, upgradeTimersList ->
             resourceSnapshots to upgradeTimersList
         }.collect { (resourceSnapshots, upgradeTimersList) ->
             withContext(Dispatchers.IO) {
                 reminderScheduler.reschedule(
-                    ReminderPlanner.plan(resourceSnapshots, upgradeTimersList, Instant.now())
+                    ReminderPlanner.plan(
+                        resourceSnapshots,
+                        upgradeTimersList,
+                        Instant.now(),
+                        requestCodeStore
+                    )
                 )
             }
         }
     }
     val saved by repository.settings.collectAsState(initial = SavedSettings())
-    var selectedTabName by rememberSaveable { mutableStateOf(AppTab.HOME.name) }
+    val launchTab = remember(context) {
+        tabForGame((context as? Activity)?.intent?.getStringExtra(MainActivity.EXTRA_GAME))
+    }
+    var selectedTabName by rememberSaveable { mutableStateOf(launchTab.name) }
     val glassMode = GlassMode.entries.find { it.name == saved.glassMode } ?: GlassMode.BALANCE
     val themeMode = ThemeMode.entries.find { it.name == saved.themeMode } ?: ThemeMode.DARK
     val systemDark = isSystemInDarkTheme()
@@ -1581,6 +1602,20 @@ private fun SettingsScreen(
     }
 }
 
+private data class BlockedChannels(val resource: Boolean, val upgrade: Boolean) {
+    val any: Boolean get() = resource || upgrade
+}
+
+private fun readBlockedChannels(context: Context): BlockedChannels {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    fun blocked(channelId: String): Boolean =
+        manager.getNotificationChannel(channelId)?.importance == NotificationManager.IMPORTANCE_NONE
+    return BlockedChannels(
+        resource = blocked(NotificationChannels.RESOURCE_ALERTS),
+        upgrade = blocked(NotificationChannels.UPGRADE_ALERTS)
+    )
+}
+
 @Composable
 private fun NotificationSettingsCard(
     glassMode: GlassMode,
@@ -1593,16 +1628,19 @@ private fun NotificationSettingsCard(
     var notificationsEnabled by remember {
         mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
     }
+    var blockedChannels by remember { mutableStateOf(readBlockedChannels(context)) }
     var exactAllowed by remember { mutableStateOf(scheduler.canScheduleExactAlarms()) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
         notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        blockedChannels = readBlockedChannels(context)
     }
     DisposableEffect(activity) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+                blockedChannels = readBlockedChannels(context)
                 exactAllowed = scheduler.canScheduleExactAlarms()
             }
         }
@@ -1645,6 +1683,17 @@ private fun NotificationSettingsCard(
                     }
                 )
             }
+        }
+        if (notificationsEnabled && blockedChannels.any) {
+            val blockedLabels = listOfNotNull(
+                "Resource".takeIf { blockedChannels.resource },
+                "Upgrade".takeIf { blockedChannels.upgrade }
+            ).joinToString(", ")
+            Text(
+                "Channel diblokir: $blockedLabels. Aktifkan di pengaturan notifikasi.",
+                color = subColor,
+                fontSize = 11.sp
+            )
         }
         Spacer(Modifier.height(4.dp))
         Text(
@@ -1885,7 +1934,7 @@ private fun HoYoLabSyncCard(
         saved?.let { account ->
             Spacer(Modifier.height(6.dp))
             Text(
-                "Akun tersimpan: UID ${account.uid} · server ${account.server.label}",
+                "Akun tersimpan: UID ${account.uid} ï¿½ server ${account.server.label}",
                 color = accent.primary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold

@@ -23,7 +23,7 @@
 - Unique-index upsert behavior for resource snapshots and upgrade timers.
 - DataStore appearance and accent persistence.
 - HoYoLAB credential store round trip with the Android Keystore codec (requires a device or emulator; the codec cannot run on the JVM).
-- Alarm scheduling/cancellation and reboot restoration.
+- Alarm scheduling/cancellation and reboot restoration. Not automated yet: it needs a device or emulator, and only the reminder planner and allocator have JVM tests today.
 - Import transaction rollback on malformed data.
 
 ## UI tests

@@ -89,7 +89,9 @@ Create packages only when implementation reaches the relevant phase; avoid empty
 
 ## Notification engine (Phase 4)
 
-- `domain/reminder/ReminderPlanner` derives resource threshold (80/90/100%) and upgrade completion reminders from absolute timestamps. Request codes are stable 32-bit hashes of game/resource/threshold or timer id, so re-planning replaces instead of duplicating alarms.
-- `core/notification/ReminderScheduler` owns AlarmManager scheduling: exact alarms when the platform permits, `setAndAllowWhileIdle` inexact fallback otherwise. It cancels the previously scheduled plan before scheduling a new one, and pending codes are tracked in SharedPreferences.
-- `ReminderReceiver` posts to the `resource_alerts` / `upgrade_alerts` channels and drops a reminder when notification permission is missing. `BootReceiver` re-plans after boot, time change, or timezone change from Room data.
-- Android 13+ notification permission and Android 12+ exact-alarm permission are surfaced in Settings; denial keeps inexact reminders working.
+- `domain/reminder` holds `PlannedReminder`, `ReminderText`, and the `RequestCodeAllocator` boundary. The planner derives resource threshold (80/90/100%) and upgrade completion reminders from absolute timestamps and carries the metadata needed to revalidate them at delivery (game, resource type, threshold, timer id).
+- `core/notification/ReminderRequestCodeStore` persists the key-to-code map in SharedPreferences. Sequential allocation replaces the earlier 32-bit hash shortcut, so two keys can never silently share a PendingIntent.
+- `core/notification/ReminderScheduler` applies a plan as a diff under a process-wide lock: unchanged alarms survive, changed or dropped alarms are cancelled (and their delivered notifications removed), new or changed ones are scheduled, and the persisted state is written last. Exact alarms are used when permitted; `setAndAllowWhileIdle` is the fallback, including on a `SecurityException`.
+- `ReminderReceiver` re-derives the reminder from Room at delivery, drops reminders that no longer apply, and posts to the `resource_alerts` / `upgrade_alerts` channels. Its activity PendingIntent opens the matching tab through `MainActivity.EXTRA_GAME`.
+- `BootReceiver` re-plans after boot, time or timezone change, app update, and exact-alarm permission change.
+- Android 13+ notification permission, per-channel blocks, and Android 12+ exact-alarm permission are surfaced in Settings; denial keeps inexact reminders working.
