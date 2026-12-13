@@ -17,6 +17,10 @@ import com.gamepulse.data.remote.hoyolab.HoYoLabClient
 import com.gamepulse.data.remote.hoyolab.HoYoLabCredentialStore
 import com.gamepulse.data.remote.hoyolab.HoYoLabResourceProvider
 import com.gamepulse.data.remote.hoyolab.HttpUrlConnectionTransport
+import com.gamepulse.data.remote.wuwa.HttpUrlConnectionWuwaTransport
+import com.gamepulse.data.remote.wuwa.WuwaCredentialStore
+import com.gamepulse.data.remote.wuwa.WuwaLauncherClient
+import com.gamepulse.data.remote.wuwa.WuwaLauncherResourceProvider
 import com.gamepulse.data.repository.RoomResourceRepository
 import com.gamepulse.data.repository.RoomUpgradeTimerRepository
 import com.gamepulse.domain.model.ResourceConfig
@@ -52,6 +56,10 @@ class GamePulseViewModel(application: Application) : AndroidViewModel(applicatio
     val hoYoLabStore = HoYoLabCredentialStore(application, KeystoreSecretCodec())
     val hoYoLabProvider =
         HoYoLabResourceProvider(HoYoLabClient(HttpUrlConnectionTransport()), resourceRepository)
+
+    val wuwaStore = WuwaCredentialStore(application, KeystoreSecretCodec())
+    val wuwaProvider =
+        WuwaLauncherResourceProvider(WuwaLauncherClient(HttpUrlConnectionWuwaTransport()), resourceRepository)
 
     val settings: StateFlow<SavedSettings> = settingsRepository.settings.stateIn(
         scope = viewModelScope,

@@ -42,6 +42,7 @@ import com.gamepulse.ui.components.AmbientBackground
 import com.gamepulse.ui.components.AppHeader
 import com.gamepulse.ui.components.HoYoLabSyncDependencies
 import com.gamepulse.ui.components.MorphingPillNavigation
+import com.gamepulse.ui.components.WuwaSyncDependencies
 import com.gamepulse.ui.model.GameAccent
 import com.gamepulse.ui.model.GlassMode
 import com.gamepulse.ui.model.ThemeMode
@@ -104,6 +105,9 @@ fun GamePulseApp() {
     val reducedMotion = rememberReducedMotion()
     val hoYoLab = remember(viewModel.hoYoLabStore, viewModel.hoYoLabProvider) {
         HoYoLabSyncDependencies(viewModel.hoYoLabStore, viewModel.hoYoLabProvider)
+    }
+    val wuwa = remember(viewModel.wuwaStore, viewModel.wuwaProvider) {
+        WuwaSyncDependencies(viewModel.wuwaStore, viewModel.wuwaProvider)
     }
 
     MaterialTheme(colorScheme = gamePulseColorScheme(darkTheme)) {
@@ -169,12 +173,13 @@ fun GamePulseApp() {
                             title = "Wuthering Waves",
                             subtitle = "Waveplate",
                             rate = "+1 Waveplate setiap 6 menit",
-                            extra = "Waveplate Crystal dipantau terpisah setelah data storage tersedia.",
+                            extra = "Waveplate Crystal dari launcher belum disimpan: cap dan mekanismenya belum terverifikasi.",
                             providers = ProviderStatusCatalog.forGame(Game.WUTHERING_WAVES),
                             accent = accentMap.accentFor("WuWa"),
                             glassMode = glassMode,
                             textColor = colors.text,
                             subColor = colors.sub,
+                            wuwa = wuwa,
                             onSaveValue = { value ->
                                 viewModel.saveResourceValue(GameMechanics.WuwaWaveplate, value)
                             }

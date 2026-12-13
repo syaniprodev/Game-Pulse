@@ -40,6 +40,8 @@ import com.gamepulse.ui.components.HoYoLabSyncDependencies
 import com.gamepulse.ui.components.ResourceRing
 import com.gamepulse.ui.components.ScreenHeader
 import com.gamepulse.ui.components.StatusBadge
+import com.gamepulse.ui.components.WuwaSyncCard
+import com.gamepulse.ui.components.WuwaSyncDependencies
 import com.gamepulse.ui.model.GameAccent
 import com.gamepulse.ui.model.GlassMode
 import com.gamepulse.ui.util.formatTimestamp
@@ -63,6 +65,7 @@ fun ResourceDetailScreen(
     subColor: Color,
     extra: String = "",
     hoYoLab: HoYoLabSyncDependencies? = null,
+    wuwa: WuwaSyncDependencies? = null,
     onSaveValue: suspend (Int) -> Result<Unit>
 ) {
     val now = rememberNowTicker()
@@ -175,6 +178,18 @@ fun ResourceDetailScreen(
         hoYoLab?.let { dependencies ->
             item {
                 HoYoLabSyncCard(
+                    store = dependencies.store,
+                    provider = dependencies.provider,
+                    accent = accent,
+                    glassMode = glassMode,
+                    textColor = textColor,
+                    subColor = subColor
+                )
+            }
+        }
+        wuwa?.let { dependencies ->
+            item {
+                WuwaSyncCard(
                     store = dependencies.store,
                     provider = dependencies.provider,
                     accent = accent,
