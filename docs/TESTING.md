@@ -46,8 +46,10 @@ Data layer (runs against a real Android runtime):
   production DataStore, plus restore semantics.
 - `BackupRoundTripIntegrationTest`: export then restore, merge that keeps other keys,
   and malformed backups leaving local data unchanged.
-- `DozeAlarmDeliveryTest`: a timer reminder scheduled through `ReminderScheduler` is
-  still posted by `ReminderReceiver` while the device is forced into Doze.
+- `ReminderAlarmSchedulingTest`: the production scheduler registers a reminder as an
+  allow-while-idle RTC_WAKEUP alarm, replanning keeps exactly one alarm, a changed
+  trigger time replaces it, and an empty plan cancels it. Actual delivery in Doze is
+  covered by the manual checks below because the emulator defers idle alarms too long.
 
 Compose UI:
 - `MorphingPillNavigationTest`: all five destinations expose an accessible name, only
