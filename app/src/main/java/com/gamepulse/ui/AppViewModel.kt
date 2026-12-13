@@ -13,7 +13,10 @@ import com.gamepulse.data.backup.BackupRepository
 import com.gamepulse.data.backup.BackupRestoreResult
 import com.gamepulse.data.importer.COC_EXPORT_SOURCE_ID
 import com.gamepulse.data.local.GamePulseDatabaseProvider
+import com.gamepulse.data.ocr.MlKitOcrEngine
+import com.gamepulse.data.ocr.OcrEngine
 import com.gamepulse.data.provider.ManualResourceProvider
+import com.gamepulse.data.provider.ScreenshotResourceProvider
 import com.gamepulse.data.remote.hoyolab.HoYoLabClient
 import com.gamepulse.data.remote.hoyolab.HoYoLabCredentialStore
 import com.gamepulse.data.remote.hoyolab.HoYoLabResourceProvider
@@ -52,6 +55,7 @@ class GamePulseViewModel(application: Application) : AndroidViewModel(applicatio
     private val timerRepository = RoomUpgradeTimerRepository(database.upgradeTimerDao())
     private val backupRepository = BackupRepository(application, database, settingsRepository)
     private val manualProvider = ManualResourceProvider(resourceRepository)
+    private val screenshotProvider = ScreenshotResourceProvider(resourceRepository)
     private val reminderScheduler = ReminderScheduler(application)
     private val reminderRequestCodes = ReminderRequestCodeStore(application)
 
@@ -62,6 +66,8 @@ class GamePulseViewModel(application: Application) : AndroidViewModel(applicatio
     val wuwaStore = WuwaCredentialStore(application, KeystoreSecretCodec())
     val wuwaProvider =
         WuwaLauncherResourceProvider(WuwaLauncherClient(HttpUrlConnectionWuwaTransport()), resourceRepository)
+
+    val ocrEngine: OcrEngine = MlKitOcrEngine(application)
 
     val settings: StateFlow<SavedSettings> = settingsRepository.settings.stateIn(
         scope = viewModelScope,
@@ -116,6 +122,9 @@ class GamePulseViewModel(application: Application) : AndroidViewModel(applicatio
 
     suspend fun saveResourceValue(config: ResourceConfig, value: Int): Result<Unit> =
         manualProvider.save(config, value)
+
+    suspend fun saveScreenshotValue(config: ResourceConfig, value: Int): Result<Unit> =
+        screenshotProvider.save(config, value)
 
     suspend fun saveTimer(timer: UpgradeTimer): Result<Long> = timerRepository.save(timer)
 

@@ -175,7 +175,11 @@ fun GamePulseApp() {
                             onSaveValue = { value ->
                                 viewModel.saveResourceValue(GameMechanics.GenshinResin, value)
                             },
-                            hoYoLab = hoYoLab
+                            onSaveScreenshotValue = { value ->
+                                viewModel.saveScreenshotValue(GameMechanics.GenshinResin, value)
+                            },
+                            hoYoLab = hoYoLab,
+                            ocrEngine = viewModel.ocrEngine
                         )
                         AppTab.WUWA -> ResourceDetailScreen(
                             config = GameMechanics.WuwaWaveplate,
@@ -194,7 +198,11 @@ fun GamePulseApp() {
                             wuwa = wuwa,
                             onSaveValue = { value ->
                                 viewModel.saveResourceValue(GameMechanics.WuwaWaveplate, value)
-                            }
+                            },
+                            onSaveScreenshotValue = { value ->
+                                viewModel.saveScreenshotValue(GameMechanics.WuwaWaveplate, value)
+                            },
+                            ocrEngine = viewModel.ocrEngine
                         )
                         AppTab.CLASH -> ClashScreen(
                             village = clashVillage,

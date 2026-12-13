@@ -92,7 +92,7 @@ Create packages only when implementation reaches the relevant phase; avoid empty
 - `data/ocr/OcrEngine` is the OCR contract (`suspend fun recognize(uri): OcrResult`); `MlKitOcrEngine` is the Android implementation using the bundled ML Kit Latin model. The image URI is read locally and never uploaded or persisted.
 - `data/ocr/ScreenshotValueParser` is pure Kotlin: it requires a visible resource label, prefers `current/max`, strips time and percentage tokens, skips ambiguous lines, and rejects values above the configured maximum. It has JVM unit tests and no Android dependency.
 - `data/provider/ScreenshotResourceProvider` stores a confirmed value with `sourceId = "screenshot-ocr"` and `SyncStatus.MANUAL`, because the value is user-confirmed rather than provider-synced. The configured maximum is used, not a number read from the image.
-- The Compose card in `GamePulseApp.kt` uses the photo picker, shows every candidate with its raw OCR line, and calls the provider only after an explicit **Simpan** tap. No image or OCR text is written to Room or logs.
+- `GamePulseViewModel` owns the OCR engine and the screenshot provider, and passes them to `ResourceDetailScreen`. The Compose card in `ui/components/ScreenshotImportCard.kt` uses the photo picker, shows every candidate with its raw OCR line, and calls the provider only after an explicit **Simpan** tap. No image or OCR text is written to Room or logs.
 - Design, privacy, and limitations: `docs/SCREENSHOT_IMPORT.md`.
 
 ## Notification engine (Phase 4)
@@ -117,7 +117,8 @@ and accent map, hosts the five-tab `AnimatedContent` shell and the floating navi
   `MorphingPillNavigation`, `GameSegmentedControl`, `UpgradeTimerCard`,
   `ResourceCard`, `StatusBadge`, `DemoBadge`, `SmallMetric`, `AmbientBackground`,
   `AppHeader`, `ScreenHeader`, `AccentEditor`, `NotificationSettingsCard`,
-  `HoYoLabSyncCard`, `CocImportCard`, `TimerCorrectionDialog`).
+  `HoYoLabSyncCard`, `WuwaSyncCard`, `ScreenshotImportCard`, `CocImportCard`,
+  `TimerCorrectionDialog`).
 - `ui/screens/` holds `HomeScreen`, `ResourceDetailScreen`, `ClashScreen` and
   `SettingsScreen`.
 - `ui/util/` holds `HexColor`, `Formatting`, `NowTicker`, `Motion` and `TouchTarget`.
