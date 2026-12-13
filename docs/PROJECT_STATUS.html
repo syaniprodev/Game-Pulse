@@ -803,27 +803,29 @@
         <h2>Persistensi lokal &amp; input manual</h2>
         <p>Penyimpanan terstruktur untuk snapshot resource dan timer upgrade.</p>
       </div>
-      <span class="chip todo">Belum dimulai</span>
+      <span class="chip done">Selesai</span>
     </header>
     <div class="tasks">
-      <div class="task todo" data-status="todo">
+      <div class="task done" data-status="done">
         <span class="marker" aria-hidden="true"></span>
         <div class="task-body">
-          <div class="task-title">Room entity &amp; DAO untuk snapshot resource dan timer upgrade <span class="mini todo">Belum</span></div>
-          <p class="note">Room sudah menjadi baseline arsitektur, tetapi belum ada entity, DAO, atau database.</p>
+          <div class="task-title">Room entity &amp; DAO untuk snapshot resource dan timer upgrade <span class="mini done">Selesai</span></div>
+          <p class="note">ResourceSnapshotEntity dan UpgradeTimerEntity dengan unique index, DAO Flow, dan database gamepulse.db.</p>
           <div class="tags"><code>docs/ARCHITECTURE.md</code></div>
         </div>
       </div>
-      <div class="task todo" data-status="todo">
+      <div class="task done" data-status="done">
         <span class="marker" aria-hidden="true"></span>
         <div class="task-body">
-          <div class="task-title">Repository data dan alur edit manual <span class="mini todo">Belum</span></div>
+          <div class="task-title">Repository data dan alur edit manual <span class="mini done">Selesai</span></div>
+          <p class="note">RoomResourceRepository dan RoomUpgradeTimerRepository; input manual Resin, Waveplate, dan timer Clash di UI.</p>
         </div>
       </div>
-      <div class="task todo" data-status="todo">
+      <div class="task done" data-status="done">
         <span class="marker" aria-hidden="true"></span>
         <div class="task-body">
-          <div class="task-title">Validasi input dan pesan kesalahan yang jelas <span class="mini todo">Belum</span></div>
+          <div class="task-title">Validasi input dan pesan kesalahan yang jelas <span class="mini done">Selesai</span></div>
+          <p class="note">ManualEntryValidator plus invariant domain; pesan kesalahan ditampilkan di form.</p>
         </div>
       </div>
       <div class="task todo" data-status="todo">
@@ -1060,9 +1062,11 @@
   <section class="next">
     <h2>Fokus berikutnya</h2>
     <p>
-      Fase 2 (domain timer engine) selesai di working tree; berikutnya Fase 3:
-      <code>persistensi lokal &amp; input manual</code> (Room entity/DAO, repository, validasi input).
-      Sebelum itu, verifikasi environment dan build lebih dulu bila JDK, Android SDK 37, dan Gradle 9.6 tersedia.
+      Fase 3 (persistensi lokal &amp; input manual) diimplementasikan: Room entity/DAO, repository,
+      validasi input, dan alur edit manual untuk resource serta timer Clash. Berikutnya Fase 4:
+      <code>notification engine</code> (channel, permission, scheduling, dedup, reboot recovery).
+      Build dan test runtime perlu diverifikasi di environment dengan JDK, Android SDK 37, dan Gradle 9.6
+      atau melalui CI GitHub Actions.
       Integrasi API, OCR, import Clash, dan notifikasi menunggu domain serta penyimpanan lokal stabil.
     </p>
   </section>

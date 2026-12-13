@@ -9,10 +9,14 @@
 - Invalid / past / missing timestamps.
 - Duplicate notification-key generation.
 - Accent HEX parsing and validation.
+- Manual entry validation (blank, non-numeric, out-of-range resource values, timer minutes, item names).
+- Duration formatting for countdowns.
+- Entity / domain mapping round trips and corrupt-row dropping.
 - Import parser fixtures for every supported schema version.
 
 ## Integration tests
-- Room insert/update/delete and migration.
+- Room insert/update/delete and migration (requires an Android device or emulator).
+- Unique-index upsert behavior for resource snapshots and upgrade timers.
 - DataStore appearance and accent persistence.
 - Alarm scheduling/cancellation and reboot restoration.
 - Import transaction rollback on malformed data.

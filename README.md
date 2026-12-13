@@ -10,12 +10,13 @@ Android-native game resource and upgrade monitor. This repository is a **starter
 - Dark/light theme switch.
 - Independent adaptive primary/secondary accent customization for each game.
 - Appearance, glass intensity, and per-game accents persisted via DataStore.
-- Domain timer engine for resource regeneration (Resin, Waveplate) and upgrade countdowns, derived from absolute timestamps with an injectable clock and unit tests.
+- Room persistence for resource snapshots and Clash upgrade timers.
+- Manual input flows with validation for Resin, Waveplate, and Clash timers.
 - Selective UI reference notes and the original user-supplied `aw.html` in `design-reference/`.
 - Kilo Code instructions and staged roadmap.
 
 ## Important current limitations
-The visible numbers are mock/demo values. This starter does **not** yet include live game API integration, persistent Room storage, OCR, Clash export parsing, or notification scheduling. The UI labels demo content accordingly. Implement those in the phases in `PLAN.md`.
+The Home dashboard numbers are still mock/demo values and are labeled accordingly. Manual values saved from the Genshin, WuWa, and Clash screens persist locally. This starter does **not** yet include live game API integration, OCR, Clash export parsing, or notification scheduling. Implement those in the phases in `PLAN.md`.
 
 ## Open in VS Code
 1. Extract the ZIP.

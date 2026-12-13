@@ -49,3 +49,14 @@ com.gamepulse
 ```
 
 Create packages only when implementation reaches the relevant phase; avoid empty speculative modules.
+
+## Local persistence (Phase 3)
+
+- Room database `gamepulse.db` with `ResourceSnapshotEntity` and `UpgradeTimerEntity`.
+- `ResourceSnapshotEntity` has a unique index on `(game, resourceType)`; saving replaces the latest row instead of appending duplicates.
+- `UpgradeTimerEntity` has a unique index on `(villageType, category, itemName)`; the DAO saves inside a transaction by looking up the existing row first.
+- Instants are stored as epoch milliseconds and regeneration intervals as seconds. Remaining time is always derived from the stored absolute timestamps.
+- `ResourceSnapshotDao` and `UpgradeTimerDao` expose Flow-based reads; `RoomResourceRepository` and `RoomUpgradeTimerRepository` map entities to domain models and convert platform errors into `DataError` at the repository boundary.
+- Rows with unknown enum values or invalid stored data are dropped during mapping instead of crashing the Flow.
+- Manual input values are validated by `ManualEntryValidator` before a domain model is constructed; domain constructors keep their own invariants as a second line of defense.
+- Database schema JSON is exported to `app/schemas` on the first Gradle build and should be committed once generated.

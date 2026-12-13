@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,10 +64,37 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gamepulse.core.time.Clock
+import com.gamepulse.core.time.SystemClock
+import com.gamepulse.core.time.formatDuration
+import com.gamepulse.core.validation.ManualEntryError
+import com.gamepulse.core.validation.ManualEntryResult
+import com.gamepulse.core.validation.ManualEntryValidator
 import com.gamepulse.data.GAME_NAMES
 import com.gamepulse.data.SavedSettings
 import com.gamepulse.data.SettingsRepository
+import com.gamepulse.data.local.GamePulseDatabaseProvider
+import com.gamepulse.data.repository.RoomResourceRepository
+import com.gamepulse.data.repository.RoomUpgradeTimerRepository
+import com.gamepulse.domain.model.Game
+import com.gamepulse.domain.model.GameMechanics
+import com.gamepulse.domain.model.ResourceConfig
+import com.gamepulse.domain.model.ResourceSnapshot
+import com.gamepulse.domain.model.ResourceType
+import com.gamepulse.domain.model.SyncStatus
+import com.gamepulse.domain.model.TimerConfidence
+import com.gamepulse.domain.model.UpgradeCategory
+import com.gamepulse.domain.model.UpgradeTimer
+import com.gamepulse.domain.model.VillageType
+import com.gamepulse.domain.regeneration.RegenerationCalculator
+import com.gamepulse.domain.timer.UpgradeTimerEngine
+import com.gamepulse.domain.timer.UpgradeTimerState
 import com.gamepulse.ui.theme.gamePulseColorScheme
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class AppTab(val label: String, val glyph: String) {
@@ -99,6 +127,13 @@ private val defaultAccents = mapOf(
 fun GamePulseApp() {
     val context = LocalContext.current
     val repository = remember(context) { SettingsRepository(context) }
+    val database = remember(context) { GamePulseDatabaseProvider.get(context) }
+    val resourceRepository = remember(database) { RoomResourceRepository(database.resourceSnapshotDao()) }
+    val timerRepository = remember(database) { RoomUpgradeTimerRepository(database.upgradeTimerDao()) }
+    val snapshotsFlow = remember(resourceRepository) { resourceRepository.observeAll() }
+    val timersFlow = remember(timerRepository) { timerRepository.observeAll() }
+    val snapshots by snapshotsFlow.collectAsState(initial = emptyList())
+    val upgradeTimers by timersFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val saved by repository.settings.collectAsState(initial = SavedSettings())
     var selectedTabName by rememberSaveable { mutableStateOf(AppTab.HOME.name) }
@@ -148,33 +183,58 @@ fun GamePulseApp() {
                             selectedTabName = it.name
                         }
                         AppTab.GENSHIN -> ResourceDetailScreen(
+                            config = GameMechanics.GenshinResin,
+                            snapshot = snapshots.firstOrNull {
+                                it.game == Game.GENSHIN && it.resourceType == ResourceType.ORIGINAL_RESIN
+                            },
                             title = "Genshin Impact",
                             subtitle = "Original Resin",
-                            current = 145,
-                            maximum = 200,
-                            fullIn = "07:20:00",
                             rate = "+1 Resin setiap 8 menit",
                             accent = accentMap.getValue("Genshin"),
                             glassMode = glassMode,
                             textColor = textColor,
-                            subColor = subColor
+                            subColor = subColor,
+                            onSaveValue = { value ->
+                                resourceRepository.save(
+                                    GameMechanics.GenshinResin.snapshot(
+                                        currentValue = value,
+                                        observedAt = SystemClock.now(),
+                                        sourceId = "manual",
+                                        syncStatus = SyncStatus.MANUAL
+                                    )
+                                )
+                            }
                         )
                         AppTab.WUWA -> ResourceDetailScreen(
+                            config = GameMechanics.WuwaWaveplate,
+                            snapshot = snapshots.firstOrNull {
+                                it.game == Game.WUTHERING_WAVES && it.resourceType == ResourceType.WAVEPLATE
+                            },
                             title = "Wuthering Waves",
                             subtitle = "Waveplate",
-                            current = 180,
-                            maximum = 240,
-                            fullIn = "06:00:00",
                             rate = "+1 Waveplate setiap 6 menit",
                             extra = "Waveplate Crystal dipantau terpisah setelah data storage tersedia.",
                             accent = accentMap.getValue("WuWa"),
                             glassMode = glassMode,
                             textColor = textColor,
-                            subColor = subColor
+                            subColor = subColor,
+                            onSaveValue = { value ->
+                                resourceRepository.save(
+                                    GameMechanics.WuwaWaveplate.snapshot(
+                                        currentValue = value,
+                                        observedAt = SystemClock.now(),
+                                        sourceId = "manual",
+                                        syncStatus = SyncStatus.MANUAL
+                                    )
+                                )
+                            }
                         )
                         AppTab.CLASH -> ClashScreen(
                             village = clashVillage,
                             onVillageChange = { clashVillage = it },
+                            timers = upgradeTimers,
+                            onSaveTimer = { timerRepository.save(it) },
+                            onDeleteTimer = { timerRepository.delete(it) },
                             accent = accentMap.getValue("Clash"),
                             glassMode = glassMode,
                             textColor = textColor,
@@ -433,18 +493,26 @@ private fun ResourceCard(
 
 @Composable
 private fun ResourceDetailScreen(
+    config: ResourceConfig,
+    snapshot: ResourceSnapshot?,
     title: String,
     subtitle: String,
-    current: Int,
-    maximum: Int,
-    fullIn: String,
     rate: String,
     accent: GameAccent,
     glassMode: GlassMode,
     textColor: Color,
     subColor: Color,
-    extra: String = ""
+    extra: String = "",
+    onSaveValue: suspend (Int) -> Result<Unit>
 ) {
+    val now = rememberNowTicker()
+    val state = snapshot?.let { RegenerationCalculator(Clock { now }).stateAt(it, now) }
+    val scope = rememberCoroutineScope()
+    var valueText by rememberSaveable(config.game.name, config.resourceType.name) { mutableStateOf("") }
+    var inputError by remember { mutableStateOf<ManualEntryError?>(null) }
+    var saveMessage by remember { mutableStateOf<String?>(null) }
+    val errorText = inputError?.toMessage()
+
     LazyColumn(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item {
             Column {
@@ -454,15 +522,54 @@ private fun ResourceDetailScreen(
         }
         item {
             GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { DemoBadge() }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    if (snapshot == null) {
+                        StatusBadge("BELUM ADA DATA", subColor)
+                    } else {
+                        StatusBadge(snapshot.syncStatus.name, accent.primary)
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
-                ResourceRing(current.toFloat() / maximum, current.toString(), "/ $maximum", accent, textColor, size = 150.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                ResourceRing(
+                    progress = state?.progress ?: 0f,
+                    value = state?.currentValue?.toString() ?: "–",
+                    suffix = "/ ${config.maximum}",
+                    accent = accent,
+                    textColor = textColor,
+                    size = 150.dp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
                 Spacer(Modifier.height(12.dp))
                 Text(subtitle, color = textColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(rate, color = subColor, fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
-                Text("$fullIn", color = accent.primary, fontSize = 34.sp, fontWeight = FontWeight.Light)
+                Text(
+                    state?.let { formatDuration(it.secondsToFull) } ?: "--:--:--",
+                    color = accent.primary,
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.Light
+                )
                 Text("Estimated time until full", color = subColor, fontSize = 11.sp)
+                if (snapshot != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Sumber: ${snapshot.sourceId} · diamati ${formatTimestamp(snapshot.observedAt)}",
+                        color = subColor,
+                        fontSize = 10.sp
+                    )
+                    Text(
+                        "Nilai dihitung dari timestamp absolut, bukan counter yang dikurangi.",
+                        color = subColor,
+                        fontSize = 10.sp
+                    )
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Belum ada data tersimpan. Masukkan nilai manual di bawah.",
+                        color = subColor,
+                        fontSize = 11.sp
+                    )
+                }
                 if (extra.isNotBlank()) {
                     Spacer(Modifier.height(12.dp))
                     Text(extra, color = subColor, fontSize = 11.sp)
@@ -471,9 +578,68 @@ private fun ResourceDetailScreen(
         }
         item {
             GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
+                Text("Manual input", color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(
+                    "Data disimpan lokal dan bertahan setelah aplikasi ditutup.",
+                    color = subColor,
+                    fontSize = 11.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = valueText,
+                    onValueChange = {
+                        valueText = it.filter(Char::isDigit).take(4)
+                        inputError = null
+                        saveMessage = null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Current $subtitle (0–${config.maximum})") },
+                    singleLine = true,
+                    isError = errorText != null,
+                    supportingText = if (errorText == null) null else {
+                        { Text(errorText) }
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Tersimpan otomatis setelah ditekan Simpan.",
+                        color = subColor,
+                        fontSize = 10.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            when (val parsed = ManualEntryValidator.resourceValue(valueText, config.maximum)) {
+                                is ManualEntryResult.Invalid -> inputError = parsed.error
+                                is ManualEntryResult.Valid -> scope.launch {
+                                    val result = onSaveValue(parsed.value)
+                                    saveMessage = result.fold(
+                                        onSuccess = { "Nilai tersimpan." },
+                                        onFailure = { it.message ?: "Gagal menyimpan nilai." }
+                                    )
+                                    if (result.isSuccess) valueText = ""
+                                }
+                            }
+                        },
+                        enabled = valueText.isNotBlank()
+                    ) { Text("Simpan") }
+                }
+                saveMessage?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, color = subColor, fontSize = 11.sp)
+                }
+            }
+        }
+        item {
+            GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
                 Text("Notification thresholds", color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text("80% · 90% · 100%", color = subColor, fontSize = 12.sp)
-                Text("Customization and Android notification scheduling will be implemented in a later phase.", color = subColor, fontSize = 10.sp)
+                Text(
+                    "Customization and Android notification scheduling will be implemented in a later phase.",
+                    color = subColor,
+                    fontSize = 10.sp
+                )
             }
         }
     }
@@ -483,21 +649,32 @@ private fun ResourceDetailScreen(
 private fun ClashScreen(
     village: String,
     onVillageChange: (String) -> Unit,
+    timers: List<UpgradeTimer>,
+    onSaveTimer: suspend (UpgradeTimer) -> Result<Long>,
+    onDeleteTimer: suspend (Long) -> Result<Unit>,
     accent: GameAccent,
     glassMode: GlassMode,
     textColor: Color,
     subColor: Color
 ) {
-    val homeItems = listOf(
-        Triple("Builder 1", "Inferno Tower · Lv. 5 → 6", "05:32:10"),
-        Triple("Laboratory", "Electro Titan · Lv. 1 → 2", "12:45:30"),
-        Triple("Pet House", "Pet upgrade · level target pending", "18:20:00")
-    )
-    val builderItems = listOf(
-        Triple("Master Builder", "Multi Mortar upgrade", "07:15:00"),
-        Triple("Star Laboratory", "Troop research", "1d 03:20:00")
-    )
-    val itemsToShow = if (village == "Home Village") homeItems else builderItems
+    val now = rememberNowTicker()
+    val engine = UpgradeTimerEngine(Clock { now })
+    val villageType = if (village == "Home Village") VillageType.HOME_VILLAGE else VillageType.BUILDER_BASE
+    val categories = remember(villageType) {
+        if (villageType == VillageType.HOME_VILLAGE) {
+            listOf(UpgradeCategory.BUILDER, UpgradeCategory.LABORATORY, UpgradeCategory.PET_HOUSE)
+        } else {
+            listOf(UpgradeCategory.MASTER_BUILDER, UpgradeCategory.STAR_LABORATORY)
+        }
+    }
+    var selectedCategory by rememberSaveable(village) { mutableStateOf(categories.first().name) }
+    var itemName by rememberSaveable(village) { mutableStateOf("") }
+    var minutesText by rememberSaveable(village) { mutableStateOf("") }
+    var formError by remember { mutableStateOf<String?>(null) }
+    var formMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val villageTimers = timers.filter { it.villageType == villageType }.sortedBy { it.finishAt }
+
     LazyColumn(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item {
             Column {
@@ -529,16 +706,162 @@ private fun ClashScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("$village · active upgrades", color = textColor, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                DemoBadge()
+                StatusBadge("${villageTimers.size} TIMER", accent.primary)
             }
         }
-        items(itemsToShow) { item ->
-            UpgradeCard(item.first, item.second, item.third, accent, glassMode, textColor, subColor)
+        if (villageTimers.isEmpty()) {
+            item {
+                GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
+                    Text("Belum ada timer tersimpan.", color = textColor, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(
+                        "Tambahkan upgrade manual di bawah. Timer dihitung dari finishAt absolut.",
+                        color = subColor,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
+        items(villageTimers, key = { it.id }) { timer ->
+            UpgradeTimerCard(
+                timer = timer,
+                state = engine.stateAt(timer, now),
+                accent = accent,
+                glassMode = glassMode,
+                textColor = textColor,
+                subColor = subColor,
+                onDelete = {
+                    scope.launch {
+                        val result = onDeleteTimer(timer.id)
+                        if (result.isFailure) {
+                            formError = result.exceptionOrNull()?.message ?: "Gagal menghapus timer."
+                        }
+                    }
+                }
+            )
+        }
+        item {
+            GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
+                Text("Manual timer", color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(
+                    "Catat upgrade yang sedang berjalan. Data disimpan lokal.",
+                    color = subColor,
+                    fontSize = 11.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = itemName,
+                    onValueChange = {
+                        itemName = it
+                        formError = null
+                        formMessage = null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Item / upgrade name") },
+                    singleLine = true,
+                    isError = formError != null && itemName.isBlank()
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    categories.forEach { category ->
+                        val active = selectedCategory == category.name
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .background(if (active) accent.primary.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.045f))
+                                .border(1.dp, if (active) accent.primary.copy(alpha = 0.60f) else Color.White.copy(alpha = 0.10f), CircleShape)
+                                .clickable { selectedCategory = category.name }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                category.toLabel(),
+                                color = textColor,
+                                fontSize = 10.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = minutesText,
+                    onValueChange = {
+                        minutesText = it.filter(Char::isDigit).take(5)
+                        formError = null
+                        formMessage = null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Finish in (minutes, 1–${ManualEntryValidator.MAX_TIMER_MINUTES})") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                formError?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                }
+                formMessage?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(it, color = subColor, fontSize = 11.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Mulai dihitung dari sekarang.",
+                        color = subColor,
+                        fontSize = 10.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            val name = ManualEntryValidator.itemName(itemName)
+                            val minutes = ManualEntryValidator.timerMinutes(minutesText)
+                            formError = when {
+                                name is ManualEntryResult.Invalid -> name.error.toMessage()
+                                minutes is ManualEntryResult.Invalid -> minutes.error.toMessage()
+                                else -> null
+                            }
+                            if (name is ManualEntryResult.Valid && minutes is ManualEntryResult.Valid) {
+                                val enteredAt = Instant.now()
+                                val category = categories.firstOrNull { it.name == selectedCategory } ?: categories.first()
+                                val timer = UpgradeTimer(
+                                    villageType = villageType,
+                                    category = category,
+                                    itemName = name.value,
+                                    startedAt = enteredAt,
+                                    finishAt = enteredAt.plusSeconds(minutes.value * 60L),
+                                    updatedAt = enteredAt,
+                                    sourceId = "manual",
+                                    confidence = TimerConfidence.HIGH
+                                )
+                                scope.launch {
+                                    val result = onSaveTimer(timer)
+                                    result.fold(
+                                        onSuccess = {
+                                            itemName = ""
+                                            minutesText = ""
+                                            formMessage = "Timer tersimpan."
+                                        },
+                                        onFailure = { formError = it.message ?: "Gagal menyimpan timer." }
+                                    )
+                                }
+                            }
+                        },
+                        enabled = itemName.isNotBlank() && minutesText.isNotBlank()
+                    ) { Text("Tambah") }
+                }
+            }
         }
         item {
             GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
                 Text("Data import", color = textColor, fontWeight = FontWeight.Bold)
-                Text("Village export importer and parser are not connected yet. Import flow will be built after the timer engine.", color = subColor, fontSize = 11.sp)
+                Text(
+                    "Village export importer and parser are not connected yet. Import flow will be built after the timer engine.",
+                    color = subColor,
+                    fontSize = 11.sp
+                )
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = {}, enabled = false) { Text("Import village data · planned") }
             }
@@ -547,37 +870,93 @@ private fun ClashScreen(
 }
 
 @Composable
-private fun UpgradeCard(
-    category: String,
-    item: String,
-    remaining: String,
+private fun UpgradeTimerCard(
+    timer: UpgradeTimer,
+    state: UpgradeTimerState,
     accent: GameAccent,
     glassMode: GlassMode,
     textColor: Color,
-    subColor: Color
+    subColor: Color,
+    onDelete: () -> Unit
 ) {
+    val remaining = when (state) {
+        is UpgradeTimerState.Active -> formatDuration(state.remaining.seconds)
+        is UpgradeTimerState.Completed -> "Selesai"
+        is UpgradeTimerState.Invalid -> "Tidak valid"
+    }
+    val progress = when (state) {
+        is UpgradeTimerState.Active -> state.progress ?: 0f
+        is UpgradeTimerState.Completed -> 1f
+        is UpgradeTimerState.Invalid -> 0f
+    }
     GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(category, color = textColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text(item, color = subColor, fontSize = 11.sp)
+                Text(timer.category.toLabel(), color = textColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(timer.itemName, color = subColor, fontSize = 11.sp)
             }
             Text(remaining, color = accent.primary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
         }
         Spacer(Modifier.height(12.dp))
-        val progress = when (category) {
-            "Builder 1" -> 0.68f
-            "Laboratory" -> 0.42f
-            "Pet House" -> 0.25f
-            "Master Builder" -> 0.55f
-            else -> 0.31f
-        }
-        val animated by animateFloatAsState(progress, label = "demo-upgrade-progress")
+        val animated by animateFloatAsState(progress.coerceIn(0f, 1f), label = "upgrade-progress-${timer.id}")
         Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(textColor.copy(alpha = 0.09f))) {
             Box(Modifier.fillMaxWidth(animated).height(7.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(accent.primary, accent.secondary))))
         }
-        Spacer(Modifier.height(5.dp))
-        Text("Demo progress · data source belum terhubung", color = subColor, fontSize = 9.sp)
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Selesai ${formatTimestamp(timer.finishAt)} · ${timer.sourceId}",
+                color = subColor,
+                fontSize = 9.sp,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onDelete) { Text("Hapus") }
+        }
+    }
+}
+
+@Composable
+private fun rememberNowTicker(): Instant {
+    var now by remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1_000)
+            now = Instant.now()
+        }
+    }
+    return now
+}
+
+private val timestampFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("dd MMM HH:mm", Locale.getDefault()).withZone(ZoneId.systemDefault())
+
+private fun formatTimestamp(instant: Instant): String = timestampFormatter.format(instant)
+
+private fun ManualEntryError.toMessage(): String = when (this) {
+    ManualEntryError.Blank -> "Isi nilai terlebih dahulu."
+    ManualEntryError.NotANumber -> "Masukkan angka bulat."
+    is ManualEntryError.OutOfRange -> "Nilai harus antara $minimum dan $maximum."
+}
+
+private fun UpgradeCategory.toLabel(): String = when (this) {
+    UpgradeCategory.BUILDER -> "Builder"
+    UpgradeCategory.LABORATORY -> "Laboratory"
+    UpgradeCategory.PET_HOUSE -> "Pet House"
+    UpgradeCategory.MASTER_BUILDER -> "Master Builder"
+    UpgradeCategory.STAR_LABORATORY -> "Star Laboratory"
+    UpgradeCategory.OTHER -> "Other"
+}
+
+@Composable
+private fun StatusBadge(label: String, color: Color) {
+    Box(
+        Modifier
+            .clip(CircleShape)
+            .background(color.copy(alpha = 0.15f))
+            .border(1.dp, color.copy(alpha = 0.48f), CircleShape)
+            .padding(horizontal = 9.dp, vertical = 4.dp)
+    ) {
+        Text(label, color = color, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
     }
 }
 
