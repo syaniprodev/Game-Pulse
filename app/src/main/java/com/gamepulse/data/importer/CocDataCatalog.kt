@@ -55,6 +55,7 @@ object CocDataCatalog {
         1000044 to "Cannon",
         1000045 to "Multi Mortar",
         1000046 to "Star Laboratory",
+        1000047 to "B.O.T.O's Shack",
         1000048 to "Archer Tower",
         1000049 to "Reinforcement Camp",
         1000050 to "Firecrackers",
@@ -88,6 +89,7 @@ object CocDataCatalog {
         1000093 to "Helper Hut",
         1000097 to "Crafting Station",
         1000102 to "Super Wizard Tower",
+        1000106 to "Squad Barracks",
         4000000 to "Barbarian",
         4000001 to "Archer",
         4000002 to "Goblin",
@@ -250,7 +252,7 @@ object CocDataCatalog {
 
     private val BUILDER_BASE_IDS: Set<Int> = setOf(
         1000033, 1000034, 1000035, 1000036, 1000037, 1000038, 1000039, 1000040,
-        1000041, 1000042, 1000043, 1000044, 1000045, 1000046, 1000048, 1000049,
+        1000041, 1000042, 1000043, 1000044, 1000045, 1000046, 1000047, 1000048, 1000049,
         1000050, 1000051, 1000052, 1000053, 1000054, 1000055, 1000056, 1000057,
         1000058, 1000063, 1000065, 1000078, 1000080, 1000081, 1000082, 4000031,
         4000032, 4000033, 4000034, 4000035, 4000036, 4000037, 4000038, 4000041,
