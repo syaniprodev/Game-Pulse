@@ -190,6 +190,61 @@ class CocExportParserTest {
         assertEquals(setOf("futureField"), preview.unknownEntryKeys)
     }
 
+    @Test
+    fun parsesRealExportFixtureAcrossBothVillages() {
+        val result = parser.parse(fixture("export_2026_12_v1.json"))
+
+        assertTrue(result is CocParseResult.Success)
+        val preview = (result as CocParseResult.Success).preview
+        assertEquals(Instant.ofEpochSecond(1797174493), preview.exportedAt)
+        assertEquals(327, preview.totalEntries)
+        assertEquals(9, preview.sections.sumOf { it.entries.size })
+        assertEquals(318, preview.ignoredEntries)
+        assertEquals(
+            setOf("helper_cooldown", "helper_recurrent", "weapon", "gear_up", "types"),
+            preview.unknownEntryKeys
+        )
+        assertTrue(preview.sections.any { it.key == "buildings2" })
+        assertTrue(preview.sections.any { it.key == "pets" })
+    }
+
+    @Test
+    fun realExportSectionsSuggestVillagesAndCategories() {
+        val preview = (parser.parse(fixture("export_2026_12_v1.json")) as CocParseResult.Success).preview
+        val exportedAt = checkNotNull(preview.exportedAt)
+
+        val pets = preview.sections.single { it.key == "pets" }
+        assertEquals(VillageType.HOME_VILLAGE, pets.suggestedVillage())
+        assertEquals(UpgradeCategory.PET_HOUSE, pets.categoryFor(VillageType.HOME_VILLAGE))
+        assertNull(pets.incompatibleCategory(VillageType.HOME_VILLAGE))
+        val petTimer = pets.toUpgradeTimers(VillageType.HOME_VILLAGE, now, exportedAt).single()
+        assertEquals("Spirit Fox · pets", petTimer.itemName)
+        assertEquals(exportedAt.plusSeconds(567361), petTimer.finishAt)
+        assertEquals(TimerConfidence.MEDIUM, petTimer.confidence)
+
+        val builderBase = preview.sections.single { it.key == "buildings2" }
+        assertEquals(VillageType.BUILDER_BASE, builderBase.suggestedVillage())
+        assertEquals(UpgradeCategory.MASTER_BUILDER, builderBase.categoryFor(VillageType.BUILDER_BASE))
+
+        val units = preview.sections.single { it.key == "units" }
+        assertEquals(UpgradeCategory.LABORATORY, units.categoryFor(VillageType.HOME_VILLAGE))
+
+        val builderHeroes = preview.sections.single { it.key == "heroes2" }
+        assertEquals(VillageType.BUILDER_BASE, builderHeroes.suggestedVillage())
+        assertEquals(UpgradeCategory.MASTER_BUILDER, builderHeroes.categoryFor(VillageType.BUILDER_BASE))
+    }
+
+    @Test
+    fun realExportTimerIdsAllResolveInCatalog() {
+        val preview = (parser.parse(fixture("export_2026_12_v1.json")) as CocParseResult.Success).preview
+
+        val unresolved = preview.sections
+            .flatMap { it.entries }
+            .filter { CocDataCatalog.item(it.dataId) == null }
+
+        assertEquals(emptyList<CocExportEntry>(), unresolved)
+    }
+
     private fun fixture(name: String): String =
         checkNotNull(javaClass.classLoader?.getResource("coc/$name")) { "missing fixture $name" }.readText()
 }

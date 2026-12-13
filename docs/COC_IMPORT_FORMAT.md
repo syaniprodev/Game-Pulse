@@ -9,12 +9,21 @@ The exact export schema has not yet been committed. Do not invent property names
 - The official Supercell API does not expose running builder timers, so the export is the only timer source.
 - The schema is undocumented by Supercell and changes with game updates; no version field is guaranteed.
 
-## Still required for verified schema support
-- A real, sanitized export fixture from the user (both villages, with at least one active upgrade, laboratory research, and a pet upgrade).
-- Confirmation of the remaining catalog IDs against a real fixture or a second independent source.
-- A decision on versioning if Supercell changes the shape; parser v1 is the current structural contract.
+## Observed in a real export fixture (December 2026)
+`app/src/test/resources/coc/export_2026_12_v1.json` is a real export from the user with the player tag blanked. It is 10,785 characters and parses as valid JSON.
 
-Until those exist, treat the export as `Experimental` and keep manual timer entry working.
+- Top-level sections observed: `tag`, `timestamp`, `helpers`, `buildings`, `traps`, `decos`, `obstacles`, `units`, `siege_machines`, `heroes`, `spells`, `pets`, `equipment`, `house_parts`, `skins`, `building_variants`, `sceneries`, `boosts`, plus `*2` variants (`buildings2`, `traps2`, `units2`, `heroes2`, ...). The `*2` sections carry Builder Base data, confirming the earlier section-type assumption.
+- 327 entry-like objects, 9 with an active `timer`: Home Village buildings, units, one hero and one pet; Builder Base buildings and one hero.
+- Fields seen beyond `data`/`lvl`/`cnt`/`timer`: `weapon`, `gear_up`, `types` (nested objects with `modules`), `helper_cooldown`, and `helper_recurrent`. Helper entries have a cooldown, not an upgrade `timer`.
+- 184 entries carry `cnt`, and 30 path + `data` pairs repeat with different levels or counts.
+- 76 of the 283 distinct `data` IDs in this export have no row in `CocDataCatalog` yet.
+
+## Still required for verified schema support
+- Confirmation of the remaining catalog IDs (76 of 283 missing in the fixture above) against a second independent source.
+- A decision on versioning if Supercell changes the shape; parser v1 is the current structural contract.
+- Confirmation of the `cnt` semantics before expanding one entry into several timers.
+
+The fixture removes the "no real export" gap, but the schema is still undocumented by Supercell: keep the export labeled `Experimental` and keep manual timer entry working.
 
 ## Import flow
 1. User explicitly chooses/pastes an export. The Clash screen accepts pasted JSON or a file chosen through the system document picker (read once, never uploaded).
@@ -52,4 +61,4 @@ Export is a point-in-time snapshot. Local countdowns are calculated from stored 
 - Retains `cnt` on the parsed entry but does not expand it into multiple timers; its timer semantics are unverified.
 - Re-import replaces existing `coc-export` rows in one Room transaction. Manual timers are kept, but a correction made to an imported row is replaced by the next import. A parse or insert failure leaves the previous rows intact.
 
-Still missing: a real sanitized export fixture. The catalog is community-derived, not an official Supercell schema, and the unit fixture is synthetic.
+Still unverified: the official schema and the missing catalog IDs. The catalog is community-derived, not an official Supercell schema. A real export fixture now backs the parser tests (`export_2026_12_v1.json`).

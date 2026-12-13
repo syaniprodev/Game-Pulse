@@ -97,7 +97,30 @@ Create packages only when implementation reaches the relevant phase; avoid empty
 
 ## Notification engine (Phase 4)
 
-- `domain/reminder/ReminderPlanner` derives resource threshold (80/90/100%) and upgrade completion reminders from absolute timestamps. Request codes are stable 32-bit hashes of game/resource/threshold or timer id, so re-planning replaces instead of duplicating alarms.
-- `core/notification/ReminderScheduler` owns AlarmManager scheduling: exact alarms when the platform permits, `setAndAllowWhileIdle` inexact fallback otherwise. It cancels the previously scheduled plan before scheduling a new one, and pending codes are tracked in SharedPreferences.
-- `ReminderReceiver` posts to the `resource_alerts` / `upgrade_alerts` channels and drops a reminder when notification permission is missing. `BootReceiver` re-plans after boot, time change, or timezone change from Room data.
+- `domain/reminder/ReminderPlanner` derives resource threshold (80/90/100%) and upgrade completion reminders from absolute timestamps. Request codes come from a `RequestCodeAllocator`; `ReminderRequestCodeStore` allocates them sequentially and persists them in SharedPreferences, so re-planning replaces instead of duplicating alarms without 32-bit hash collisions.
+- `core/notification/ReminderScheduler` owns AlarmManager scheduling: exact alarms when the platform permits, `setAndAllowWhileIdle` inexact fallback otherwise. It applies each plan as a diff under a process lock (cancel changed/dropped, schedule new/changed), persists state after scheduling, migrates legacy alarms, and clears delivered notifications for dropped codes.
+- `ReminderReceiver` revalidates the reminder against Room at delivery (deleted or rescheduled timers, resources below threshold), posts to the `resource_alerts` / `upgrade_alerts` channels with a deep link to the matching tab, and drops a reminder when notification permission is missing. `BootReceiver` re-plans after boot, time change, timezone change, app update, or exact-alarm permission change from Room data.
 - Android 13+ notification permission and Android 12+ exact-alarm permission are surfaced in Settings; denial keeps inexact reminders working.
+
+## UI layer (Phase 1 split)
+
+`ui/GamePulseApp.kt` is now a thin root: it resolves the ViewModel, computes the theme
+and accent map, hosts the five-tab `AnimatedContent` shell and the floating navigation.
+
+- `ui/AppViewModel.kt` (`GamePulseViewModel`, `AndroidViewModel`) owns settings,
+  resource snapshots and upgrade timers as `StateFlow`s and exposes every persistence
+  action (manual value, timer save/delete/correct/import, backup/restore, accent and
+  appearance updates). Reminder re-planning moved from a composable `LaunchedEffect`
+  into the ViewModel so it survives configuration changes.
+- `ui/model/Appearance.kt` holds `ThemeMode`, `GlassMode`, `GameAccent` and defaults.
+- `ui/components/` has one reusable component per file (`GlassCard`, `ResourceRing`,
+  `MorphingPillNavigation`, `GameSegmentedControl`, `UpgradeTimerCard`,
+  `ResourceCard`, `StatusBadge`, `DemoBadge`, `SmallMetric`, `AmbientBackground`,
+  `AppHeader`, `ScreenHeader`, `AccentEditor`, `NotificationSettingsCard`,
+  `HoYoLabSyncCard`, `CocImportCard`, `TimerCorrectionDialog`).
+- `ui/screens/` holds `HomeScreen`, `ResourceDetailScreen`, `ClashScreen` and
+  `SettingsScreen`.
+- `ui/util/` holds `HexColor`, `Formatting`, `NowTicker`, `Motion` and `TouchTarget`.
+
+Composables stay free of repositories; the accessibility and visual audit is recorded
+in `docs/ACCESSIBILITY_AUDIT.md`.
