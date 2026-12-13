@@ -22,7 +22,7 @@ Android-native game resource and upgrade monitor. This repository is a **starter
 - Manual values saved from the Genshin, WuWa, and Clash screens persist locally in Room.
 - HoYoLAB sync is implemented but unofficial: it uses the private daily-note endpoint with the user's own cookie, the DS signature profile is unconfirmed, and there is no background sync. The Kuro launcher for WuWa is still unconnected. See `docs/HOYOLAB_SYNC.md`.
 - Clash export import is experimental: it validates confirmed entry fields, maps `data` IDs through a community-derived catalog, and uses the export timestamp for finish times. A real sanitized export fixture is still missing, so the schema is not officially verified.
-- No OCR or live game API integration.
+- Clash of Clans: no OCR or live game API integration; timers come only from the in-game export snapshot and manual entry.
 - Notification reminders are scheduled from locally stored timestamps with AlarmManager. Exact timing depends on the exact-alarm permission; without it alarms fall back to inexact delivery and may be delayed by Doze or OEM battery management.
 
 Implement the remaining phases in `PLAN.md`.
