@@ -97,5 +97,12 @@ Track Home Village and Builder Base separately.
 9. Update documentation whenever architecture, source availability, or behavior changes.
 10. Do not overwrite user design decisions without asking. The visual reference is inspiration, not an instruction to clone it.
 
+## Git workflow
+- This repository is connected to GitHub via the `origin` remote (`syaniprodev/GamePulse`).
+- After finishing each task or meaningful change, commit automatically: stage only the intended files, write a Conventional Commits message (for example `feat: add resin timer card`), and push to `origin main` when the remote is reachable.
+- Keep commits small and single-purpose. Never commit secrets, keystores, `local.properties`, or build output (see `.gitignore`).
+- If verification fails or the task is incomplete, do not present the commit as a success; report the exact failure instead.
+- Never amend history or force-push unless the user explicitly asks.
+
 ## Current starter status
 The initial Compose shell is a UI prototype with clearly labeled demo values. It is not yet connected to live game APIs, Room, OCR, the CoC export parser, or notification scheduling. Appearance and accent preferences already persist through DataStore. Implement the rest in the roadmap order.
