@@ -93,3 +93,26 @@ Create packages only when implementation reaches the relevant phase; avoid empty
 - `core/notification/ReminderScheduler` owns AlarmManager scheduling: exact alarms when the platform permits, `setAndAllowWhileIdle` inexact fallback otherwise. It cancels the previously scheduled plan before scheduling a new one, and pending codes are tracked in SharedPreferences.
 - `ReminderReceiver` posts to the `resource_alerts` / `upgrade_alerts` channels and drops a reminder when notification permission is missing. `BootReceiver` re-plans after boot, time change, or timezone change from Room data.
 - Android 13+ notification permission and Android 12+ exact-alarm permission are surfaced in Settings; denial keeps inexact reminders working.
+
+## UI layer (Phase 1 split)
+
+`ui/GamePulseApp.kt` is now a thin root: it resolves the ViewModel, computes the theme
+and accent map, hosts the five-tab `AnimatedContent` shell and the floating navigation.
+
+- `ui/AppViewModel.kt` (`GamePulseViewModel`, `AndroidViewModel`) owns settings,
+  resource snapshots and upgrade timers as `StateFlow`s and exposes every persistence
+  action (manual value, timer save/delete/correct/import, backup/restore, accent and
+  appearance updates). Reminder re-planning moved from a composable `LaunchedEffect`
+  into the ViewModel so it survives configuration changes.
+- `ui/model/Appearance.kt` holds `ThemeMode`, `GlassMode`, `GameAccent` and defaults.
+- `ui/components/` has one reusable component per file (`GlassCard`, `ResourceRing`,
+  `MorphingPillNavigation`, `GameSegmentedControl`, `UpgradeTimerCard`,
+  `ResourceCard`, `StatusBadge`, `DemoBadge`, `SmallMetric`, `AmbientBackground`,
+  `AppHeader`, `ScreenHeader`, `AccentEditor`, `NotificationSettingsCard`,
+  `HoYoLabSyncCard`, `CocImportCard`, `TimerCorrectionDialog`).
+- `ui/screens/` holds `HomeScreen`, `ResourceDetailScreen`, `ClashScreen` and
+  `SettingsScreen`.
+- `ui/util/` holds `HexColor`, `Formatting`, `NowTicker`, `Motion` and `TouchTarget`.
+
+Composables stay free of repositories; the accessibility and visual audit is recorded
+in `docs/ACCESSIBILITY_AUDIT.md`.
