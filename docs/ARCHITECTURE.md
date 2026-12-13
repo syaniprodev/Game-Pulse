@@ -75,8 +75,16 @@ Create packages only when implementation reaches the relevant phase; avoid empty
 ## Providers and source freshness (Phase 5)
 
 - `ManualResourceProvider` is the enabled adapter for Genshin Resin and WuWa Waveplate. It centralizes `sourceId = "manual"`, `SyncStatus.MANUAL`, and the clock-based `observedAt` timestamp before calling `ResourceRepository.save`.
-- `ProviderStatusCatalog` is the single source of provider classification and availability shown in the Genshin and WuWa screens. HoYoLAB and the Kuro launcher are listed as credential-required and unconnected; no endpoint or payload is implemented from partial documentation.
+- `ProviderStatusCatalog` is the single source of provider classification and availability shown in the Genshin and WuWa screens. HoYoLAB and the Kuro launcher are listed as credential-required; no endpoint or payload is implemented from partial documentation.
 - `SourceFreshness` derives snapshot age from `observedAt` and relabels only `SYNCED` snapshots as `STALE` after one hour. Manual, offline, and unknown statuses keep their stored meaning. The one-hour window is a display policy, not a data-validity rule.
+
+## HoYoLAB provider (Genshin, user-triggered)
+
+- `data/remote/hoyolab` isolates the unofficial provider: `HoYoLabDs` (Dynamic Secret variants), `HoYoLabDailyNoteParser` (tolerant JSON parsing with typed errors), `HoYoLabHttpTransport` (`HttpURLConnection`, no extra HTTP dependency), `HoYoLabClient` (request headers and one-profile fallback), `HoYoLabCredentialStore`, and `HoYoLabResourceProvider`.
+- The cookie is encrypted by `core/security/KeystoreSecretCodec` (AES-GCM with a non-exportable Android Keystore key) and stored in a separate DataStore file (`gamepulse_hoyolab`). It is not part of backup/restore and is never logged.
+- `HoYoLabResourceProvider` maps the daily note to a normal Resin `ResourceSnapshot`: `maximumValue` comes from the server's `max_resin`, `observedAt` is the device clock, `sourceId = "hoyolab"`, and `syncStatus = SYNCED`. Any failure returns a typed `HoYoLabError` and leaves the previous snapshot untouched.
+- Sync is user-triggered from the Genshin screen. No WorkManager polling is registered, because the documented rate limit is roughly 30 accounts/day per cookie.
+- The endpoint is private and the DS profile is unconfirmed; `docs/HOYOLAB_SYNC.md` records sources, open questions, and failure behavior.
 - Remote sync, credential storage, and rate-limit/backoff remain unimplemented until a verified endpoint, authentication flow, and sanitized response fixture exist.
 
 ## Notification engine (Phase 4)

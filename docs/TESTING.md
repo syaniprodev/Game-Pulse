@@ -16,11 +16,13 @@
 - Backup codec round trip, version/format rejection, duplicate-key rejection, invalid accent HEX, unknown enum values, and category/village mismatch.
 - Clash structural parser: section grouping, export timestamp, timer mapping, catalog names, section-based village/category, duplicate data-ID naming, malformed JSON, missing `data`, invalid field types, empty/inactive entries, and unknown entry fields.
 - Upgrade timer village/category invariants, including Pet House only in Home Village.
+- HoYoLAB adapter: DS formulas (gen1/gen2 sorted query), daily-note parsing (string/number recovery time, login rejection, malformed payloads, resin above cap), credential validation, client URL/header construction with a fake transport, profile fallback on login rejection, and snapshot mapping (server maximum, absolute timestamp, SYNCED status, previous data kept on failure).
 
 ## Integration tests
 - Room insert/update/delete and migration (requires an Android device or emulator).
 - Unique-index upsert behavior for resource snapshots and upgrade timers.
 - DataStore appearance and accent persistence.
+- HoYoLAB credential store round trip with the Android Keystore codec (requires a device or emulator; the codec cannot run on the JVM).
 - Alarm scheduling/cancellation and reboot restoration.
 - Import transaction rollback on malformed data.
 

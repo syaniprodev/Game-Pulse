@@ -6,7 +6,7 @@ This register is intentionally conservative. No adapter should be implemented fr
 
 | Game | Source | Classification | Access / auth | Fields actually available | Fallback | Status |
 |---|---|---|---|---|---|---|
-| Genshin | HoYoLAB Real-Time Notes (daily-note endpoint used by the HoYoLAB app) | Unofficial — official product feature, but no public developer API; private endpoint used by community libraries | User's own HoYoLAB session cookies (`ltuid_v2` / `ltoken_v2`) plus the client DS signature headers | `current_resin`, `max_resin`, `resin_recovery_time` (seconds), expeditions, commissions, home coin | Manual input | Researched; feasible only with user cookies. Rate limit is roughly 30 accounts/day per cookie; HoYoLAB may change or block the endpoint at any time |
+| Genshin | HoYoLAB Real-Time Notes (daily-note endpoint used by the HoYoLAB app) | Unofficial — official product feature, but no public developer API; private endpoint used by community libraries | User's own HoYoLAB session cookies (`ltuid_v2` / `ltoken_v2`) plus the client DS signature headers | `current_resin`, `max_resin`, `resin_recovery_time` (seconds), expeditions, commissions, home coin | Manual input | Adapter implemented (user-triggered sync). DS profile is unconfirmed; see `docs/HOYOLAB_SYNC.md`. Rate limit is roughly 30 accounts/day per cookie; HoYoLAB may change or block the endpoint at any time |
 | Genshin | Manual Resin entry | Manual | None | User-entered resin count and timestamp | Primary fallback | Available |
 | Genshin | Screenshot OCR | Experimental | Local user-selected image | Uncertain until implemented | Manual input | Optional later phase; needs confirmation before saving |
 | WuWa | Official PC launcher widget endpoint (`pc-launcher-sdk-api.kurogame.net`) | Community / Unofficial — undocumented API used by the official launcher widget; community apps extract the `oauthCode` from launcher cache | `oauthCode` + `playerId` + `region` | Waveplate and related resource values (exact schema local to launcher widget) | Manual input | Researched; token is temporary (expires after about a week of inactivity) and Kuro does not document the API |
@@ -22,10 +22,12 @@ This register is intentionally conservative. No adapter should be implemented fr
 - Session cookies and `oauthCode` values are credentials: store them only in secure local storage, never log or commit them, and never ask for game account passwords.
 
 ## Phase 5 adapter status (implemented December 2026)
-- The manual adapter is the only enabled resource source. `ManualResourceProvider` saves a `ResourceSnapshot` with `sourceId = "manual"`, `SyncStatus.MANUAL`, and an absolute `observedAt` timestamp.
-- HoYoLAB and WuWa launcher adapters are not implemented. This register documents fields and access constraints, not a verified endpoint, full schema, or sanitized fixture; implementing them now would invent API details.
+- The manual adapter remains the always-available resource source. `ManualResourceProvider` saves a `ResourceSnapshot` with `sourceId = "manual"`, `SyncStatus.MANUAL`, and an absolute `observedAt` timestamp.
+- The HoYoLAB adapter for Genshin Resin is implemented but user-triggered only: `HoYoLabClient` calls the private daily-note endpoint with the user's own cookie, and `HoYoLabResourceProvider` stores a `SYNCED` snapshot using the server's `max_resin`. The endpoint is unofficial, the DS profile is unconfirmed, and no sanitized response captured from a real account is committed. Design and open questions: `docs/HOYOLAB_SYNC.md`.
+- HoYoLAB cookies are stored encrypted with an Android Keystore key in a separate DataStore file and are excluded from backup/restore. No game password is collected.
+- The WuWa launcher adapter is not implemented. This register documents fields and access constraints, not a verified endpoint, full schema, or sanitized fixture; implementing it now would invent API details.
 - The Genshin and WuWa screens show each provider's classification, availability, and the age of the stored snapshot. A `SYNCED` snapshot older than one hour displays `STALE`; manual snapshots remain `MANUAL`.
-- No provider credentials are collected or stored yet. Rate-limit and backoff handling is deferred with the remote adapters and must be added when a verified endpoint, authentication flow, and sanitized fixture exist.
+- Background sync is not scheduled. Rate-limit and backoff handling must be added before any periodic WorkManager sync; the documented limit is roughly 30 accounts/day per cookie.
 
 ## Provider acceptance checklist
 - Source URL and owner.

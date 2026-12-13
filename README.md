@@ -12,6 +12,7 @@ Android-native game resource and upgrade monitor. This repository is a **starter
 - Appearance, glass intensity, and per-game accents persisted via DataStore.
 - Room persistence for resource snapshots and Clash upgrade timers.
 - Manual input flows with validation for Resin, Waveplate, and Clash timers.
+- User-triggered HoYoLAB sync for Genshin Resin. The session cookie is stored encrypted with a device-bound Android Keystore key.
 - In-app JSON backup/restore of local data through the system file picker.
 - Selective UI reference notes and the original user-supplied `aw.html` in `design-reference/`.
 - Kilo Code instructions and staged roadmap.
@@ -19,7 +20,7 @@ Android-native game resource and upgrade monitor. This repository is a **starter
 ## Important current limitations
 - Home dashboard numbers are still mock/demo values and are labeled accordingly.
 - Manual values saved from the Genshin, WuWa, and Clash screens persist locally in Room.
-- No remote provider is connected: HoYoLAB and the Kuro launcher require credentials and undocumented APIs. The Genshin and WuWa screens show provider classification, availability, and data age only.
+- HoYoLAB sync is implemented but unofficial: it uses the private daily-note endpoint with the user's own cookie, the DS signature profile is unconfirmed, and there is no background sync. The Kuro launcher for WuWa is still unconnected. See `docs/HOYOLAB_SYNC.md`.
 - Clash export import is experimental: it validates confirmed entry fields, maps `data` IDs through a community-derived catalog, and uses the export timestamp for finish times. A real sanitized export fixture is still missing, so the schema is not officially verified.
 - No OCR or live game API integration.
 - Notification reminders are scheduled from locally stored timestamps with AlarmManager. Exact timing depends on the exact-alarm permission; without it alarms fall back to inexact delivery and may be delayed by Doze or OEM battery management.
@@ -32,14 +33,14 @@ Implement the remaining phases in `PLAN.md`.
 | `POST_NOTIFICATIONS` | Resource threshold and upgrade completion reminders (Android 13+; requested at runtime). |
 | `SCHEDULE_EXACT_ALARM` | Exact reminder timing on Android 12+. Without it the app uses inexact alarms. |
 | `RECEIVE_BOOT_COMPLETED` | Rebuild alarms after reboot; time and timezone changes also trigger rescheduling. |
-| `INTERNET` | Reserved for future verified provider adapters. The app currently works fully offline. |
+| `INTERNET` | HoYoLAB daily-note sync (user-triggered). Everything else works offline. |
 
-No game account credentials are collected or stored.
+No game account passwords are collected or stored. A HoYoLAB session cookie can be saved only by the user, is encrypted with a device-bound Android Keystore key, and is excluded from backups.
 
 ## Backup and restore
 Settings → Backup & restore writes a versioned JSON file of the Room data and appearance preferences through the Storage Access Framework, and restores one after confirmation. Restore merges by natural key: snapshots match on game/resource type, timers on village/category/item, and appearance settings are replaced. A malformed or oversized file is rejected before anything is written.
 
-Android Auto Backup additionally covers the Room database and DataStore preferences (`app/src/main/res/xml/backup_rules.xml` and `data_extraction_rules.xml`). Alarm bookkeeping is excluded because reminders are rebuilt from stored timestamps on first launch and after reboot.
+Android Auto Backup additionally covers the Room database and DataStore preferences (`app/src/main/res/xml/backup_rules.xml` and `data_extraction_rules.xml`). The HoYoLAB credential DataStore file is explicitly excluded because its Keystore key never leaves the device. Alarm bookkeeping is excluded because reminders are rebuilt from stored timestamps on first launch and after reboot.
 
 ## Battery and background behavior
 The app uses no foreground service or continuous background work; reminders are one-shot AlarmManager alarms. Doze and aggressive OEM battery optimization can delay inexact alarms. Users can grant exact-alarm scheduling in system settings for precise timing. Verify on a physical device with battery optimization enabled before release.

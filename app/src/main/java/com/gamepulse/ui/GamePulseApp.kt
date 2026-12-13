@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -85,6 +86,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.gamepulse.core.notification.ReminderScheduler
+import com.gamepulse.core.security.KeystoreSecretCodec
 import com.gamepulse.core.time.Clock
 import com.gamepulse.core.time.formatDuration
 import com.gamepulse.core.validation.ManualEntryError
@@ -106,6 +108,14 @@ import com.gamepulse.data.importer.suggestedVillage
 import com.gamepulse.data.importer.toUpgradeTimers
 import com.gamepulse.data.local.GamePulseDatabaseProvider
 import com.gamepulse.data.provider.ManualResourceProvider
+import com.gamepulse.data.remote.hoyolab.HoYoLabClient
+import com.gamepulse.data.remote.hoyolab.HoYoLabCredentialStore
+import com.gamepulse.data.remote.hoyolab.HoYoLabCredentials
+import com.gamepulse.data.remote.hoyolab.HoYoLabError
+import com.gamepulse.data.remote.hoyolab.HoYoLabResourceProvider
+import com.gamepulse.data.remote.hoyolab.HoYoLabResult
+import com.gamepulse.data.remote.hoyolab.HoYoLabServer
+import com.gamepulse.data.remote.hoyolab.HttpUrlConnectionTransport
 import com.gamepulse.data.repository.RoomResourceRepository
 import com.gamepulse.data.repository.RoomUpgradeTimerRepository
 import com.gamepulse.domain.model.Game
@@ -172,6 +182,13 @@ fun GamePulseApp() {
     val database = remember(context) { GamePulseDatabaseProvider.get(context) }
     val resourceRepository = remember(database) { RoomResourceRepository(database.resourceSnapshotDao()) }
     val manualProvider = remember(resourceRepository) { ManualResourceProvider(resourceRepository) }
+    val hoYoLabStore = remember(context) { HoYoLabCredentialStore(context, KeystoreSecretCodec()) }
+    val hoYoLabProvider = remember(resourceRepository) {
+        HoYoLabResourceProvider(HoYoLabClient(HttpUrlConnectionTransport()), resourceRepository)
+    }
+    val hoYoLabDependencies = remember(hoYoLabStore, hoYoLabProvider) {
+        HoYoLabDependencies(hoYoLabStore, hoYoLabProvider)
+    }
     val timerRepository = remember(database) { RoomUpgradeTimerRepository(database.upgradeTimerDao()) }
     val backupRepository = remember(context, database, repository) { BackupRepository(context, database, repository) }
     val snapshotsFlow = remember(resourceRepository) { resourceRepository.observeAll() }
@@ -253,7 +270,8 @@ fun GamePulseApp() {
                             subColor = subColor,
                             onSaveValue = { value ->
                                 manualProvider.save(GameMechanics.GenshinResin, value)
-                            }
+                            },
+                            hoYoLab = hoYoLabDependencies
                         )
                         AppTab.WUWA -> ResourceDetailScreen(
                             config = GameMechanics.WuwaWaveplate,
@@ -561,6 +579,7 @@ private fun ResourceDetailScreen(
     textColor: Color,
     subColor: Color,
     extra: String = "",
+    hoYoLab: HoYoLabDependencies? = null,
     onSaveValue: suspend (Int) -> Result<Unit>
 ) {
     val now = rememberNowTicker()
@@ -656,6 +675,18 @@ private fun ResourceDetailScreen(
                         fontSize = 10.sp
                     )
                 }
+            }
+        }
+        hoYoLab?.let { dependencies ->
+            item {
+                HoYoLabSyncCard(
+                    store = dependencies.store,
+                    provider = dependencies.provider,
+                    accent = accent,
+                    glassMode = glassMode,
+                    textColor = textColor,
+                    subColor = subColor
+                )
             }
         }
         item {
@@ -1820,3 +1851,180 @@ internal fun parseHexColor(hex: String): Long? {
 }
 
 private fun String.toComposeColor(): Color? = parseHexColor(this)?.let { Color(it) }
+
+private data class HoYoLabDependencies(
+    val store: HoYoLabCredentialStore,
+    val provider: HoYoLabResourceProvider
+)
+
+@Composable
+private fun HoYoLabSyncCard(
+    store: HoYoLabCredentialStore,
+    provider: HoYoLabResourceProvider,
+    accent: GameAccent,
+    glassMode: GlassMode,
+    textColor: Color,
+    subColor: Color
+) {
+    val saved by store.credentials.collectAsState(initial = null)
+    var cookieText by rememberSaveable { mutableStateOf("") }
+    var uidText by rememberSaveable { mutableStateOf("") }
+    var serverName by rememberSaveable { mutableStateOf(HoYoLabServer.ASIA.name) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val server = HoYoLabServer.entries.firstOrNull { it.name == serverName } ?: HoYoLabServer.ASIA
+
+    GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
+        Text("HoYoLAB sync", color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(
+            "Endpoint tidak resmi. Cookie sesi disimpan terenkripsi di perangkat ini dan hanya dikirim ke HoYoLAB.",
+            color = subColor,
+            fontSize = 10.sp
+        )
+        saved?.let { account ->
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Akun tersimpan: UID ${account.uid} · server ${account.server.label}",
+                color = accent.primary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = cookieText,
+            onValueChange = {
+                cookieText = it
+                message = null
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Cookie HoYoLAB (ltuid_v2; ltoken_v2)") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation()
+        )
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value = uidText,
+            onValueChange = {
+                uidText = it.filter(Char::isDigit).take(10)
+                message = null
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("UID Genshin") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+        )
+        Spacer(Modifier.height(8.dp))
+        Text("Server", color = subColor, fontSize = 10.sp)
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            HoYoLabServer.entries.forEach { option ->
+                val active = option == server
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 40.dp)
+                        .clip(CircleShape)
+                        .background(if (active) accent.primary.copy(alpha = 0.20f) else Color.Transparent)
+                        .border(
+                            1.dp,
+                            if (active) accent.primary else subColor.copy(alpha = 0.25f),
+                            CircleShape
+                        )
+                        .clickable {
+                            serverName = option.name
+                            message = null
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        option.label,
+                        color = if (active) accent.primary else subColor,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = {
+                    val cookie = cookieText.trim()
+                    val uid = uidText.trim()
+                    val validation = when {
+                        !HoYoLabCredentials.isValidCookie(cookie) ->
+                            "Cookie harus berisi ltuid dan ltoken."
+                        !HoYoLabCredentials.UID_PATTERN.matches(uid) ->
+                            "UID harus 8-10 digit."
+                        else -> null
+                    }
+                    if (validation != null) {
+                        message = validation
+                    } else {
+                        scope.launch {
+                            runCatching { HoYoLabCredentials(cookie, uid, server) }
+                                .onSuccess { credentials ->
+                                    store.save(credentials)
+                                    cookieText = ""
+                                    message = "Kredensial tersimpan terenkripsi."
+                                }
+                                .onFailure { message = it.message ?: "Kredensial tidak valid." }
+                        }
+                    }
+                },
+                enabled = !busy
+            ) { Text("Simpan") }
+            Button(
+                onClick = {
+                    val credentials = saved
+                    if (credentials == null) {
+                        message = "Simpan kredensial terlebih dahulu."
+                    } else {
+                        scope.launch {
+                            busy = true
+                            val result = withContext(Dispatchers.IO) { provider.sync(credentials) }
+                            busy = false
+                            message = when (result) {
+                                is HoYoLabResult.Success ->
+                                    "Sync berhasil: ${result.value.currentValue}/${result.value.maximumValue} Resin."
+                                is HoYoLabResult.Failure -> result.error.toMessage()
+                            }
+                        }
+                    }
+                },
+                enabled = !busy
+            ) { Text(if (busy) "Sync..." else "Sync") }
+            if (saved != null) {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            store.clear()
+                            message = "Kredensial HoYoLAB dihapus."
+                        }
+                    }
+                ) { Text("Hapus") }
+            }
+        }
+        message?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, color = subColor, fontSize = 11.sp)
+        }
+    }
+}
+
+private fun HoYoLabError.toMessage(): String = when (this) {
+    is HoYoLabError.SessionExpired ->
+        "Sesi HoYoLAB kedaluwarsa (kode $retcode). Tempel cookie baru."
+    is HoYoLabError.ServerRejected ->
+        "HoYoLAB menolak permintaan (kode $retcode): $message"
+    is HoYoLabError.MalformedResponse ->
+        "Respons HoYoLAB tidak dikenali: $detail"
+    is HoYoLabError.Transport ->
+        "Koneksi gagal: $detail"
+    is HoYoLabError.Storage ->
+        "Penyimpanan gagal: $detail"
+}
