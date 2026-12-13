@@ -10,6 +10,7 @@ Android-native game resource and upgrade monitor. This repository is a **starter
 - Dark/light theme switch.
 - Independent adaptive primary/secondary accent customization for each game.
 - Appearance, glass intensity, and per-game accents persisted via DataStore.
+- Domain timer engine for resource regeneration (Resin, Waveplate) and upgrade countdowns, derived from absolute timestamps with an injectable clock and unit tests.
 - Selective UI reference notes and the original user-supplied `aw.html` in `design-reference/`.
 - Kilo Code instructions and staged roadmap.
 
@@ -36,6 +37,24 @@ A helper script is provided at `tools/bootstrap-wrapper.ps1` for Windows. It req
 - Java compatibility: 17
 
 Check the installed Android Studio / SDK toolchain before changing versions. The starter intentionally does not bundle the Android SDK or Gradle distribution.
+
+## Local environment status (Phase 0 inspection)
+
+Verified against the AGP 9.5 release notes: AGP 9.5 requires Gradle 9.6.0 (minimum and default), JDK 17, SDK Build Tools 36.0.0, and supports at most API level 37. The project baseline above matches those requirements.
+
+Inspected machine (Windows, December 2026):
+
+| Item | Found | Needed for this project |
+|---|---|---|
+| JDK | Not installed (`java` absent, `JAVA_HOME` empty) | JDK 17+ |
+| Gradle | Not installed; no `gradlew`/wrapper JAR in the project | Gradle 9.6.0 (wrapper recommended) |
+| Android SDK | `%LOCALAPPDATA%\Android\Sdk` | — |
+| SDK Platform | `android-34` only | `android-37` (compileSdk 37) |
+| Build Tools | `30.0.3`, `34.0.0` | `36.0.0` |
+| platform-tools (adb) | Present; no devices attached | optional device/emulator |
+| emulator | Not installed | optional |
+
+Building on this machine is blocked until the JDK, Gradle wrapper, SDK Platform 37, and Build Tools 36.0.0 are installed. The SDK manager is available at `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat`.
 
 ## Suggested first Kilo Code task
 
