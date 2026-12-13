@@ -2,7 +2,7 @@ name: Instrumented Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'fix-fase-*']
   pull_request:
   workflow_dispatch:
 

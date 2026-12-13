@@ -39,6 +39,15 @@ All demo values must display a DEMO or Preview marker. Tests must not use actual
 
 ## Instrumentation (androidTest)
 
+Data layer (runs against a real Android runtime):
+- `RoomIntegrationTest`: natural-key upserts for snapshots and timers, Flow emission,
+  source-scoped replacement, and null-village lookup.
+- `SettingsDataStoreIntegrationTest`: appearance and accent persistence through the
+  production DataStore, plus restore semantics.
+- `BackupRoundTripIntegrationTest`: export then restore, merge that keeps other keys,
+  and malformed backups leaving local data unchanged.
+
+Compose UI:
 - `MorphingPillNavigationTest`: all five destinations expose an accessible name, only
   the active one is selected, and a click reports the destination.
 - `GameSegmentedControlTest`: radio role, selected state, 48 dp minimum touch target,
@@ -47,5 +56,6 @@ All demo values must display a DEMO or Preview marker. Tests must not use actual
   out-of-range progress clamping.
 - `UpgradeTimerCardTest`: category, item name and remaining time render; correction and
   delete actions are reachable and at least 48 dp tall.
-- Run with `gradle :app:connectedDebugAndroidTest` on a device or emulator. CI runs it
-  on an API 34 emulator (`.github/workflows/build-apk.yml`).
+
+Run with `gradle :app:connectedDebugAndroidTest` on a device or emulator. CI runs it
+on an API 34 emulator (`.github/workflows/instrumented-tests.yml`).
