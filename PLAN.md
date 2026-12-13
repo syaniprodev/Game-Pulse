@@ -73,7 +73,7 @@
 Keep this order unless the user changes it:
 1. Local backup/restore + offline behavior (closes the rest of Phase 3).
 2. Battery/background-restriction testing for alarms and WorkManager.
-3. Accessibility, contrast, and narrow-screen audit; split UI state into ViewModels and one reusable component per file (technical debt from Phase 1).
+3. Accessibility, contrast, and narrow-screen audit; split UI state into ViewModels and one reusable component per file (technical debt from Phase 1). **Done:** see `docs/ACCESSIBILITY_AUDIT.md`; UI is now `GamePulseViewModel` plus one component per file, with androidTest coverage.
 4. Release signing via GitHub secrets, then a signed release APK.
 5. Update README and the known-limitations list.
 6. Low priority: wait for a real Clash export fixture before upgrading the parser status from Experimental.
