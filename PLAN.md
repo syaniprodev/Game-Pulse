@@ -71,7 +71,7 @@
 
 ## Remaining work order (user priority, recorded 2026-12-13)
 Keep this order unless the user changes it:
-1. Instrumented integration tests on device/emulator for Room, DataStore, and the backup/restore round-trip (remaining Phase 3 verification).
+1. Instrumented integration tests on device/emulator for Room, DataStore, and the backup/restore round-trip (tests written; still needs a device run, remaining Phase 3 verification).
 2. Battery/background-restriction testing for alarms and WorkManager.
 3. Accessibility, contrast, and narrow-screen audit; split UI state into ViewModels and one reusable component per file (technical debt from Phase 1).
 4. Release signing via GitHub secrets, then a signed release APK.
