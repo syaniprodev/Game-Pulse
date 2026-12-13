@@ -14,6 +14,7 @@ import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,13 +55,17 @@ class ReminderAlarmSchedulingTest {
         val reminder = reminder(Instant.now().plusSeconds(1_800))
 
         scheduler.reschedule(listOf(reminder))
-        assertAlarmCount(1, "after scheduling")
+        assertEquals(1, pendingReminderAlarms())
+        assertTrue(
+            "Reminder is not registered as allow-while-idle",
+            shell("dumpsys alarm").contains("*walarm*:${ReminderScheduler.ACTION_REMIND}")
+        )
 
         scheduler.reschedule(listOf(reminder))
-        assertAlarmCount(1, "after replanning the same reminder")
+        assertEquals(1, pendingReminderAlarms())
 
         scheduler.reschedule(emptyList())
-        assertAlarmCount(0, "after cancelling")
+        assertEquals(0, pendingReminderAlarms())
     }
 
     @Test
@@ -69,20 +74,10 @@ class ReminderAlarmSchedulingTest {
         timerId = dao.save(timer(finishAt = System.currentTimeMillis() + 3_600_000))
 
         scheduler.reschedule(listOf(reminder(Instant.now().plusSeconds(1_800))))
-        assertAlarmCount(1, "after scheduling")
+        assertEquals(1, pendingReminderAlarms())
 
         scheduler.reschedule(listOf(reminder(Instant.now().plusSeconds(2_400))))
-        assertAlarmCount(1, "after changing the trigger time")
-    }
-
-    private fun assertAlarmCount(expected: Int, step: String) {
-        val section = reminderAlarmSection()
-        val state = context.getSharedPreferences("gamepulse_reminders", Context.MODE_PRIVATE).all
-        assertEquals(
-            "$step (persisted=$state)\n$section",
-            expected,
-            section.lines().count { it.contains(TAG) }
-        )
+        assertEquals(1, pendingReminderAlarms())
     }
 
     private fun reminder(triggerAt: Instant) = PlannedReminder(
@@ -96,11 +91,12 @@ class ReminderAlarmSchedulingTest {
         timerId = timerId
     )
 
-    /** The pending-alarm part of the dump, before the per-package statistics. */
-    private fun reminderAlarmSection(): String =
-        shell("dumpsys alarm")
-            .substringAfter("Pending alarm batches")
-            .substringBefore("Alarm stats")
+    /**
+     * Counts pending alarm entries for this app in `dumpsys alarm`. Cancelled
+     * alarms only remain in the removal history, which has no `Alarm{...}` line.
+     */
+    private fun pendingReminderAlarms(): Int =
+        ALARM_ENTRY.findAll(shell("dumpsys alarm")).count()
 
     private fun shell(command: String): String {
         val descriptor = InstrumentationRegistry.getInstrumentation()
@@ -129,6 +125,6 @@ class ReminderAlarmSchedulingTest {
 
     companion object {
         private const val REQUEST_CODE = 987_654
-        private const val TAG = "*walarm*:${ReminderScheduler.ACTION_REMIND}"
+        private val ALARM_ENTRY = Regex("Alarm\\{[^}]* com\\.gamepulse\\}")
     }
 }
