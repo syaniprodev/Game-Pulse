@@ -46,6 +46,8 @@ Data layer (runs against a real Android runtime):
   production DataStore, plus restore semantics.
 - `BackupRoundTripIntegrationTest`: export then restore, merge that keeps other keys,
   and malformed backups leaving local data unchanged.
+- `DozeAlarmDeliveryTest`: a timer reminder scheduled through `ReminderScheduler` is
+  still posted by `ReminderReceiver` while the device is forced into Doze.
 
 Compose UI:
 - `MorphingPillNavigationTest`: all five destinations expose an accessible name, only
@@ -59,3 +61,15 @@ Compose UI:
 
 Run with `gradle :app:connectedDebugAndroidTest` on a device or emulator. CI runs it
 on an API 34 emulator (`.github/workflows/instrumented-tests.yml`).
+
+## Manual battery/background checks (physical device)
+
+Doze is simulated in CI, but vendor battery managers and real standby cannot be. Repeat
+these on a phone when notification or timer behavior changes:
+- Set battery usage for GamePulse to "Restricted" (or enable an OEM "deep sleep" mode), schedule a reminder, lock the phone, and confirm it still arrives (it may be late).
+- Toggle exact-alarm permission off and confirm Settings explains the inexact fallback and reminders still schedule.
+- Reboot with a pending reminder and confirm it is rescheduled.
+- Change the date, time, or timezone and confirm reminders are replanned.
+- Force-stop the app and confirm reminders resume after reopening it.
+
+WorkManager is not used yet, so there is nothing to test for background refresh.

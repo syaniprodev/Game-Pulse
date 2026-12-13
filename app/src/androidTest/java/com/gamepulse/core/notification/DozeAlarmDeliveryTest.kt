@@ -1,0 +1,144 @@
+package com.gamepulse.core.notification
+
+import android.app.NotificationManager
+import android.content.Context
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import androidx.core.app.NotificationManagerCompat
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.gamepulse.data.local.GamePulseDatabaseProvider
+import com.gamepulse.data.local.entity.UpgradeTimerEntity
+import com.gamepulse.domain.model.Game
+import com.gamepulse.domain.reminder.PlannedReminder
+import com.gamepulse.domain.reminder.ReminderKind
+import java.time.Instant
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Verifies that a scheduled reminder is still delivered while the device is in
+ * Doze, the state Android enters to save battery. Uses the production
+ * [ReminderScheduler] and [ReminderReceiver] path, with Doze forced through
+ * shell commands (the emulator is normally "charging", which would prevent it).
+ */
+@RunWith(AndroidJUnit4::class)
+class DozeAlarmDeliveryTest {
+    private lateinit var context: Context
+    private lateinit var scheduler: ReminderScheduler
+    private var timerId: Long = 0
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        scheduler = ReminderScheduler(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        }
+        shell("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+        shell("am set-standby-bucket ${context.packageName} active")
+        exitDoze()
+        NotificationManagerCompat.from(context).cancelAll()
+    }
+
+    @After
+    fun tearDown() = runBlocking {
+        exitDoze()
+        scheduler.reschedule(emptyList())
+        NotificationManagerCompat.from(context).cancelAll()
+        if (timerId > 0) {
+            GamePulseDatabaseProvider.get(context).upgradeTimerDao().deleteById(timerId)
+        }
+    }
+
+    @Test
+    fun timerReminderIsDeliveredWhileDeviceIsIdle() = runBlocking {
+        val dao = GamePulseDatabaseProvider.get(context).upgradeTimerDao()
+        timerId = dao.save(timer(finishAt = System.currentTimeMillis() - 60_000))
+        scheduler.reschedule(
+            listOf(
+                PlannedReminder(
+                    requestCode = REQUEST_CODE,
+                    key = "doze:test",
+                    kind = ReminderKind.TIMER_COMPLETE,
+                    title = "Clash of Clans: builder ready",
+                    body = "Doze test reminder",
+                    triggerAt = Instant.now().plusSeconds(10),
+                    game = Game.CLASH_OF_CLANS,
+                    timerId = timerId
+                )
+            )
+        )
+
+        enterDoze()
+
+        assertTrue(
+            "Reminder was not posted while the device was idle",
+            waitForNotification(REQUEST_CODE, timeoutMs = 90_000)
+        )
+    }
+
+    private fun enterDoze() {
+        shell("dumpsys battery unplug")
+        shell("dumpsys deviceidle force-idle")
+        val deadline = System.currentTimeMillis() + 30_000
+        var status = ""
+        while (System.currentTimeMillis() < deadline) {
+            status = shell("dumpsys deviceidle")
+            if (IDLE_STATE.containsMatchIn(status)) return
+            Thread.sleep(500)
+        }
+        fail("Device did not enter Doze:\n$status")
+    }
+
+    private fun exitDoze() {
+        shell("dumpsys deviceidle unforce")
+        shell("dumpsys battery reset")
+    }
+
+    private fun waitForNotification(id: Int, timeoutMs: Long): Boolean {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (manager.activeNotifications.any { it.id == id }) return true
+            Thread.sleep(250)
+        }
+        return false
+    }
+
+    private fun shell(command: String): String {
+        val descriptor = InstrumentationRegistry.getInstrumentation()
+            .uiAutomation
+            .executeShellCommand(command)
+        return ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { stream ->
+            stream.readBytes().toString(Charsets.UTF_8)
+        }
+    }
+
+    private fun timer(finishAt: Long) = UpgradeTimerEntity(
+        id = 0,
+        accountId = null,
+        villageType = "HOME_VILLAGE",
+        category = "BUILDER",
+        itemName = "Doze Test Cannon",
+        levelBefore = 1,
+        levelTarget = 2,
+        startedAt = null,
+        finishAt = finishAt,
+        importedAt = null,
+        updatedAt = finishAt,
+        sourceId = "doze-test",
+        confidence = "HIGH"
+    )
+
+    companion object {
+        private const val REQUEST_CODE = 987_654
+        private val IDLE_STATE = Regex("mState=IDLE\\b|State: IDLE\\b")
+    }
+}
