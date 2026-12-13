@@ -72,6 +72,6 @@
 ## Remaining work order (user priority, recorded 2026-12-13)
 Keep this order unless the user changes it:
 1. Battery/background-restriction testing for alarms and WorkManager. **Partial:** `ReminderSchedulerTest` plus the device checklist in `docs/BATTERY_TESTING.md`; a physical-device pass is still pending, and WorkManager is not used yet.
-2. Release signing via GitHub secrets, then a signed release APK.
+2. Release signing via GitHub secrets, then a signed release APK. **Blocked:** workflow and Gradle signing config are ready, but the keystore and secrets must come from the repository owner; see `docs/RELEASE_SIGNING.md`.
 3. Update README and the known-limitations list.
-4. Low priority: confirm the remaining Clash catalog IDs and `cnt` semantics against the real export fixture before upgrading the parser status from Experimental.
+4. Low priority: confirm the remaining Clash catalog IDs and `cnt` semantics against the real export fixture before upgrading the parser status from Experimental. **Partial:** `cnt` semantics are documented (idle copies; a timed row is one instance) and four IDs were cross-confirmed; 72 mostly cosmetic IDs stay unnamed and the parser remains Experimental.
