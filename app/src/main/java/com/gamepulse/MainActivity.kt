@@ -12,4 +12,9 @@ class MainActivity : ComponentActivity() {
             GamePulseApp()
         }
     }
+
+    companion object {
+        /** Optional Game.name extra used by reminder notifications to open the matching tab. */
+        const val EXTRA_GAME = "com.gamepulse.extra.GAME"
+    }
 }

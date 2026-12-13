@@ -23,7 +23,12 @@ class BootReceiver : BroadcastReceiver() {
                 val snapshots = RoomResourceRepository(database.resourceSnapshotDao()).observeAll().first()
                 val timers = RoomUpgradeTimerRepository(database.upgradeTimerDao()).observeAll().first()
                 ReminderScheduler(context).reschedule(
-                    ReminderPlanner.plan(snapshots, timers, Instant.now())
+                    ReminderPlanner.plan(
+                        snapshots,
+                        timers,
+                        Instant.now(),
+                        ReminderRequestCodeStore(context)
+                    )
                 )
             } finally {
                 pendingResult.finish()
@@ -35,7 +40,14 @@ class BootReceiver : BroadcastReceiver() {
         private val RESCHEDULE_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            // AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED (API 31);
+            // the literal keeps the API-31 constant out of a minSdk 26 class initializer.
+            ACTION_EXACT_ALARM_PERMISSION_CHANGED
         )
+
+        private const val ACTION_EXACT_ALARM_PERMISSION_CHANGED =
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
     }
 }

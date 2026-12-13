@@ -4,7 +4,8 @@
 <full-backup-content>
     <include domain="database" path="." />
     <include domain="file" path="datastore" />
-    <!-- HoYoLAB session cookie: encrypted with a device-bound Keystore key, so a
-         restored copy could never be decrypted. Excluded from backup entirely. -->
+    <!-- HoYoLAB and Kuro launcher credentials: encrypted with a device-bound Keystore
+         key, so a restored copy could never be decrypted. Excluded from backup entirely. -->
     <exclude domain="file" path="datastore/gamepulse_hoyolab.preferences_pb" />
+    <exclude domain="file" path="datastore/gamepulse_wuwa.preferences_pb" />
 </full-backup-content>
