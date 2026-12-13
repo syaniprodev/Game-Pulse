@@ -116,6 +116,14 @@ import com.gamepulse.data.remote.hoyolab.HoYoLabResourceProvider
 import com.gamepulse.data.remote.hoyolab.HoYoLabResult
 import com.gamepulse.data.remote.hoyolab.HoYoLabServer
 import com.gamepulse.data.remote.hoyolab.HttpUrlConnectionTransport
+import com.gamepulse.data.remote.wuwa.HttpUrlConnectionWuwaTransport
+import com.gamepulse.data.remote.wuwa.WuwaCredentialStore
+import com.gamepulse.data.remote.wuwa.WuwaError
+import com.gamepulse.data.remote.wuwa.WuwaLauncherClient
+import com.gamepulse.data.remote.wuwa.WuwaLauncherCredentials
+import com.gamepulse.data.remote.wuwa.WuwaLauncherResourceProvider
+import com.gamepulse.data.remote.wuwa.WuwaRegion
+import com.gamepulse.data.remote.wuwa.WuwaResult
 import com.gamepulse.data.repository.RoomResourceRepository
 import com.gamepulse.data.repository.RoomUpgradeTimerRepository
 import com.gamepulse.domain.model.Game
@@ -188,6 +196,13 @@ fun GamePulseApp() {
     }
     val hoYoLabDependencies = remember(hoYoLabStore, hoYoLabProvider) {
         HoYoLabDependencies(hoYoLabStore, hoYoLabProvider)
+    }
+    val wuwaStore = remember(context) { WuwaCredentialStore(context, KeystoreSecretCodec()) }
+    val wuwaProvider = remember(resourceRepository) {
+        WuwaLauncherResourceProvider(WuwaLauncherClient(HttpUrlConnectionWuwaTransport()), resourceRepository)
+    }
+    val wuwaDependencies = remember(wuwaStore, wuwaProvider) {
+        WuwaDependencies(wuwaStore, wuwaProvider)
     }
     val timerRepository = remember(database) { RoomUpgradeTimerRepository(database.upgradeTimerDao()) }
     val backupRepository = remember(context, database, repository) { BackupRepository(context, database, repository) }
@@ -281,12 +296,13 @@ fun GamePulseApp() {
                             title = "Wuthering Waves",
                             subtitle = "Waveplate",
                             rate = "+1 Waveplate setiap 6 menit",
-                            extra = "Waveplate Crystal dipantau terpisah setelah data storage tersedia.",
+                            extra = "Waveplate Crystal dari launcher belum disimpan: cap dan mekanismenya belum terverifikasi.",
                             providers = ProviderStatusCatalog.forGame(Game.WUTHERING_WAVES),
                             accent = accentMap.getValue("WuWa"),
                             glassMode = glassMode,
                             textColor = textColor,
                             subColor = subColor,
+                            wuwa = wuwaDependencies,
                             onSaveValue = { value ->
                                 manualProvider.save(GameMechanics.WuwaWaveplate, value)
                             }
@@ -580,6 +596,7 @@ private fun ResourceDetailScreen(
     subColor: Color,
     extra: String = "",
     hoYoLab: HoYoLabDependencies? = null,
+    wuwa: WuwaDependencies? = null,
     onSaveValue: suspend (Int) -> Result<Unit>
 ) {
     val now = rememberNowTicker()
@@ -680,6 +697,18 @@ private fun ResourceDetailScreen(
         hoYoLab?.let { dependencies ->
             item {
                 HoYoLabSyncCard(
+                    store = dependencies.store,
+                    provider = dependencies.provider,
+                    accent = accent,
+                    glassMode = glassMode,
+                    textColor = textColor,
+                    subColor = subColor
+                )
+            }
+        }
+        wuwa?.let { dependencies ->
+            item {
+                WuwaSyncCard(
                     store = dependencies.store,
                     provider = dependencies.provider,
                     accent = accent,
@@ -1857,6 +1886,11 @@ private data class HoYoLabDependencies(
     val provider: HoYoLabResourceProvider
 )
 
+private data class WuwaDependencies(
+    val store: WuwaCredentialStore,
+    val provider: WuwaLauncherResourceProvider
+)
+
 @Composable
 private fun HoYoLabSyncCard(
     store: HoYoLabCredentialStore,
@@ -2026,5 +2060,181 @@ private fun HoYoLabError.toMessage(): String = when (this) {
     is HoYoLabError.Transport ->
         "Koneksi gagal: $detail"
     is HoYoLabError.Storage ->
+        "Penyimpanan gagal: $detail"
+}
+
+@Composable
+private fun WuwaSyncCard(
+    store: WuwaCredentialStore,
+    provider: WuwaLauncherResourceProvider,
+    accent: GameAccent,
+    glassMode: GlassMode,
+    textColor: Color,
+    subColor: Color
+) {
+    val saved by store.credentials.collectAsState(initial = null)
+    var oauthText by rememberSaveable { mutableStateOf("") }
+    var playerIdText by rememberSaveable { mutableStateOf("") }
+    var regionName by rememberSaveable { mutableStateOf(WuwaRegion.ASIA.name) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val region = WuwaRegion.entries.firstOrNull { it.name == regionName } ?: WuwaRegion.ASIA
+
+    GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
+        Text("Kuro launcher sync", color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(
+            "Endpoint tidak resmi. oauthCode disimpan terenkripsi di perangkat ini dan hanya dikirim ke server launcher Kuro.",
+            color = subColor,
+            fontSize = 10.sp
+        )
+        saved?.let { account ->
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Akun tersimpan: UID ${account.playerId} - region ${account.region.label}",
+                color = accent.primary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = oauthText,
+            onValueChange = {
+                oauthText = it.trim()
+                message = null
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("oauthCode launcher") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation()
+        )
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value = playerIdText,
+            onValueChange = {
+                playerIdText = it.filter(Char::isDigit).take(20)
+                message = null
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("UID pemain") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+        )
+        Spacer(Modifier.height(8.dp))
+        Text("Region", color = subColor, fontSize = 10.sp)
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            WuwaRegion.entries.forEach { option ->
+                val active = option == region
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 40.dp)
+                        .clip(CircleShape)
+                        .background(if (active) accent.primary.copy(alpha = 0.20f) else Color.Transparent)
+                        .border(
+                            1.dp,
+                            if (active) accent.primary else subColor.copy(alpha = 0.25f),
+                            CircleShape
+                        )
+                        .clickable {
+                            regionName = option.name
+                            message = null
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        option.label,
+                        color = if (active) accent.primary else subColor,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Button(
+                onClick = {
+                    val oauth = oauthText.trim()
+                    val playerId = playerIdText.trim()
+                    val validation = when {
+                        !WuwaLauncherCredentials.isValidOauthCode(oauth) ->
+                            "oauthCode tidak valid."
+                        !WuwaLauncherCredentials.isValidPlayerId(playerId) ->
+                            "UID harus berupa angka."
+                        else -> null
+                    }
+                    if (validation != null) {
+                        message = validation
+                    } else {
+                        scope.launch {
+                            runCatching { WuwaLauncherCredentials(oauth, playerId, region) }
+                                .onSuccess { credentials ->
+                                    store.save(credentials)
+                                    oauthText = ""
+                                    message = "Kredensial tersimpan terenkripsi."
+                                }
+                                .onFailure { message = it.message ?: "Kredensial tidak valid." }
+                        }
+                    }
+                },
+                enabled = !busy
+            ) { Text("Simpan") }
+            Button(
+                onClick = {
+                    val credentials = saved
+                    if (credentials == null) {
+                        message = "Simpan kredensial terlebih dahulu."
+                    } else {
+                        scope.launch {
+                            busy = true
+                            val result = withContext(Dispatchers.IO) { provider.sync(credentials) }
+                            busy = false
+                            message = when (result) {
+                                is WuwaResult.Success ->
+                                    "Sync berhasil: ${result.value.currentValue}/${result.value.maximumValue} Waveplate."
+                                is WuwaResult.Failure -> result.error.toMessage()
+                            }
+                        }
+                    }
+                },
+                enabled = !busy
+            ) { Text(if (busy) "Sync..." else "Sync") }
+            if (saved != null) {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            store.clear()
+                            message = "Kredensial Kuro dihapus."
+                        }
+                    }
+                ) { Text("Hapus") }
+            }
+        }
+        message?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, color = subColor, fontSize = 11.sp)
+        }
+    }
+}
+
+private fun WuwaError.toMessage(): String = when (this) {
+    is WuwaError.InvalidToken ->
+        "Token launcher tidak valid (kode $code). Ambil oauthCode baru dari launcher PC."
+    is WuwaError.ServerRejected ->
+        "Server Kuro menolak permintaan (kode $code): $message"
+    is WuwaError.Retrying ->
+        "Server Kuro sedang menyiapkan data (kode $code). Coba lagi."
+    WuwaError.RateLimited ->
+        "Permintaan dibatasi (HTTP 429). Tunggu lalu coba lagi."
+    is WuwaError.MalformedResponse ->
+        "Respons Kuro tidak dikenali: $detail"
+    is WuwaError.Transport ->
+        "Koneksi gagal: $detail"
+    is WuwaError.Storage ->
         "Penyimpanan gagal: $detail"
 }
