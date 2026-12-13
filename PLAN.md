@@ -76,4 +76,4 @@ Keep this order unless the user changes it:
 3. Accessibility, contrast, and narrow-screen audit; split UI state into ViewModels and one reusable component per file (technical debt from Phase 1).
 4. Release signing via GitHub secrets, then a signed release APK.
 5. Update README and the known-limitations list.
-6. Low priority: wait for a real Clash export fixture before upgrading the parser status from Experimental.
+6. Low priority: confirm the remaining Clash catalog IDs and `cnt` semantics against the real export fixture before upgrading the parser status from Experimental.
