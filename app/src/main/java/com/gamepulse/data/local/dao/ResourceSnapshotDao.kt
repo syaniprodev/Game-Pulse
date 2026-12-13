@@ -14,6 +14,9 @@ abstract class ResourceSnapshotDao {
     @Query("SELECT * FROM resource_snapshots ORDER BY game, resourceType")
     abstract fun observeAll(): Flow<List<ResourceSnapshotEntity>>
 
+    @Query("SELECT * FROM resource_snapshots ORDER BY game, resourceType")
+    abstract suspend fun getAll(): List<ResourceSnapshotEntity>
+
     @Query("SELECT * FROM resource_snapshots WHERE game = :game AND resourceType = :resourceType LIMIT 1")
     abstract fun observe(game: String, resourceType: String): Flow<ResourceSnapshotEntity?>
 

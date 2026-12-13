@@ -13,6 +13,9 @@ abstract class UpgradeTimerDao {
     @Query("SELECT * FROM upgrade_timers ORDER BY finishAt")
     abstract fun observeAll(): Flow<List<UpgradeTimerEntity>>
 
+    @Query("SELECT * FROM upgrade_timers ORDER BY finishAt")
+    abstract suspend fun getAll(): List<UpgradeTimerEntity>
+
     @Query("SELECT * FROM upgrade_timers WHERE villageType = :villageType ORDER BY finishAt")
     abstract fun observeVillage(villageType: String): Flow<List<UpgradeTimerEntity>>
 

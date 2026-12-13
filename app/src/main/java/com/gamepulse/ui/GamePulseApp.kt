@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.ColumnScope
@@ -39,6 +40,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -60,6 +62,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -87,6 +93,8 @@ import com.gamepulse.core.validation.ManualEntryValidator
 import com.gamepulse.data.GAME_NAMES
 import com.gamepulse.data.SavedSettings
 import com.gamepulse.data.SettingsRepository
+import com.gamepulse.data.backup.BackupRepository
+import com.gamepulse.data.backup.BackupRestoreResult
 import com.gamepulse.data.importer.COC_EXPORT_SOURCE_ID
 import com.gamepulse.data.importer.CocDataCatalog
 import com.gamepulse.data.importer.CocExportParser
@@ -121,6 +129,7 @@ import com.gamepulse.domain.timer.UpgradeTimerEngine
 import com.gamepulse.domain.timer.UpgradeTimerState
 import com.gamepulse.ui.theme.gamePulseColorScheme
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -164,6 +173,7 @@ fun GamePulseApp() {
     val resourceRepository = remember(database) { RoomResourceRepository(database.resourceSnapshotDao()) }
     val manualProvider = remember(resourceRepository) { ManualResourceProvider(resourceRepository) }
     val timerRepository = remember(database) { RoomUpgradeTimerRepository(database.upgradeTimerDao()) }
+    val backupRepository = remember(context, database, repository) { BackupRepository(context, database, repository) }
     val snapshotsFlow = remember(resourceRepository) { resourceRepository.observeAll() }
     val timersFlow = remember(timerRepository) { timerRepository.observeAll() }
     val snapshots by snapshotsFlow.collectAsState(initial = emptyList())
@@ -287,6 +297,8 @@ fun GamePulseApp() {
                             onAccentChange = { game, value ->
                                 scope.launch { repository.setAccent(game, value.primary.toHex(), value.secondary.toHex()) }
                             },
+                            onExportBackup = { uri -> backupRepository.export(uri) },
+                            onRestoreBackup = { uri -> backupRepository.restore(uri) },
                             textColor = textColor,
                             subColor = subColor
                         )
@@ -394,19 +406,26 @@ private fun MorphingPillNavigation(
                 Row(
                     modifier = Modifier
                         .width(width)
-                        .height(44.dp)
+                        .height(48.dp)
                         .clip(CircleShape)
                         .background(if (active) Color(0xFF477FD4).copy(alpha = if (darkTheme) 0.36f else 0.17f) else Color.Transparent)
-                        .clickable { onSelect(tab) }
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) })
+                        .semantics { contentDescription = tab.label }
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Text(tab.glyph, color = if (active) activeColor else inactiveColor, fontSize = 19.sp)
+                    Text(
+                        tab.glyph,
+                        modifier = Modifier.clearAndSetSemantics { },
+                        color = if (active) activeColor else inactiveColor,
+                        fontSize = 19.sp
+                    )
                     if (active) {
                         Spacer(Modifier.width(6.dp))
                         Text(
                             tab.label,
+                            modifier = Modifier.clearAndSetSemantics { },
                             color = activeColor,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -503,7 +522,7 @@ private fun ResourceCard(
     footer: String = "",
     onClick: () -> Unit
 ) {
-    GlassCard(glassMode, accent, Modifier.fillMaxWidth().clickable { onClick() }) {
+    GlassCard(glassMode, accent, Modifier.fillMaxWidth().clickable(role = Role.Button) { onClick() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -767,11 +786,11 @@ private fun ClashScreen(
                         Box(
                             Modifier
                                 .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .clip(CircleShape)
                                 .background(if (active) accent.primary.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.045f))
                                 .border(1.dp, if (active) accent.primary.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.08f), CircleShape)
-                                .clickable { onVillageChange(option) }
-                                .padding(vertical = 11.dp),
+                                .selectable(selected = active, role = Role.RadioButton, onClick = { onVillageChange(option) }),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(option, color = textColor, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
@@ -845,11 +864,11 @@ private fun ClashScreen(
                         Box(
                             Modifier
                                 .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .clip(CircleShape)
                                 .background(if (active) accent.primary.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.045f))
                                 .border(1.dp, if (active) accent.primary.copy(alpha = 0.60f) else Color.White.copy(alpha = 0.10f), CircleShape)
-                                .clickable { selectedCategory = category.name }
-                                .padding(vertical = 10.dp),
+                                .selectable(selected = active, role = Role.RadioButton, onClick = { selectedCategory = category.name }),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -1134,14 +1153,18 @@ private fun CocImportCard(
                             Box(
                                 Modifier
                                     .weight(1f)
+                                    .heightIn(min = 48.dp)
                                     .clip(CircleShape)
                                     .background(if (active) accent.primary.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.045f))
                                     .border(1.dp, if (active) accent.primary.copy(alpha = 0.60f) else Color.White.copy(alpha = 0.10f), CircleShape)
-                                    .clickable {
-                                        sectionVillages = sectionVillages + (section.key to option)
-                                        error = null
-                                    }
-                                    .padding(vertical = 9.dp),
+                                    .selectable(
+                                        selected = active,
+                                        role = Role.RadioButton,
+                                        onClick = {
+                                            sectionVillages = sectionVillages + (section.key to option)
+                                            error = null
+                                        }
+                                    ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -1373,9 +1396,31 @@ private fun SettingsScreen(
     onThemeMode: (ThemeMode) -> Unit,
     accents: Map<String, GameAccent>,
     onAccentChange: (String, GameAccent) -> Unit,
+    onExportBackup: suspend (Uri) -> Result<Unit>,
+    onRestoreBackup: suspend (Uri) -> Result<BackupRestoreResult>,
     textColor: Color,
     subColor: Color
 ) {
+    val scope = rememberCoroutineScope()
+    var backupBusy by remember { mutableStateOf(false) }
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+    var pendingRestore by remember { mutableStateOf<Uri?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            backupBusy = true
+            backupMessage = null
+            scope.launch {
+                backupMessage = onExportBackup(uri).fold(
+                    onSuccess = { "Backup tersimpan ke file yang dipilih." },
+                    onFailure = { "Backup gagal: ${it.message ?: "tidak diketahui"}" }
+                )
+                backupBusy = false
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) pendingRestore = uri
+    }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item {
             Column {
@@ -1393,9 +1438,10 @@ private fun SettingsScreen(
                     Row(
                         Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.13f) else Color.Transparent)
-                            .clickable { onGlassMode(option) }
+                            .selectable(selected = active, role = Role.RadioButton, onClick = { onGlassMode(option) })
                             .padding(11.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1419,11 +1465,11 @@ private fun SettingsScreen(
                         Box(
                             Modifier
                                 .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .clip(CircleShape)
                                 .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.045f))
                                 .border(1.dp, if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.60f) else Color.White.copy(alpha = 0.10f), CircleShape)
-                                .clickable { onThemeMode(option) }
-                                .padding(vertical = 11.dp),
+                                .selectable(selected = active, role = Role.RadioButton, onClick = { onThemeMode(option) }),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(option.label, color = textColor, fontSize = 11.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
@@ -1434,6 +1480,29 @@ private fun SettingsScreen(
         }
         item {
             NotificationSettingsCard(glassMode, textColor, subColor)
+        }
+        item {
+            GlassCard(glassMode, GameAccent(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary), Modifier.fillMaxWidth()) {
+                Text("Backup & restore", color = textColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Simpan data lokal ke file JSON atau pulihkan dari backup.", color = subColor, fontSize = 10.sp)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { exportLauncher.launch("gamepulse-backup-${LocalDate.now()}.json") },
+                        enabled = !backupBusy,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Backup") }
+                    TextButton(
+                        onClick = { importLauncher.launch(arrayOf("application/json")) },
+                        enabled = !backupBusy,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Restore") }
+                }
+                backupMessage?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, color = subColor, fontSize = 10.sp)
+                }
+            }
         }
         item {
             Column {
@@ -1451,6 +1520,33 @@ private fun SettingsScreen(
             }
         }
         item { Text("Preferences are saved automatically.", color = subColor, fontSize = 9.sp) }
+    }
+    pendingRestore?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { if (!backupBusy) pendingRestore = null },
+            title = { Text("Restore backup?") },
+            text = { Text("Data backup digabungkan dengan data lokal. Snapshot dan timer dengan kunci sama ditimpa, dan pengaturan tampilan diganti.") },
+            confirmButton = {
+                TextButton(
+                    enabled = !backupBusy,
+                    onClick = {
+                        pendingRestore = null
+                        backupBusy = true
+                        backupMessage = null
+                        scope.launch {
+                            backupMessage = onRestoreBackup(uri).fold(
+                                onSuccess = { "Restore selesai: ${it.snapshots} snapshot, ${it.timers} timer." },
+                                onFailure = { "Restore gagal: ${it.message ?: "tidak diketahui"}" }
+                            )
+                            backupBusy = false
+                        }
+                    }
+                ) { Text("Restore") }
+            },
+            dismissButton = {
+                TextButton(enabled = !backupBusy, onClick = { pendingRestore = null }) { Text("Batal") }
+            }
+        )
     }
 }
 

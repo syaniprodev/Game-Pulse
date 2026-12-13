@@ -12,11 +12,48 @@ Android-native game resource and upgrade monitor. This repository is a **starter
 - Appearance, glass intensity, and per-game accents persisted via DataStore.
 - Room persistence for resource snapshots and Clash upgrade timers.
 - Manual input flows with validation for Resin, Waveplate, and Clash timers.
+- In-app JSON backup/restore of local data through the system file picker.
 - Selective UI reference notes and the original user-supplied `aw.html` in `design-reference/`.
 - Kilo Code instructions and staged roadmap.
 
 ## Important current limitations
-The Home dashboard numbers are still mock/demo values and are labeled accordingly. Manual values saved from the Genshin, WuWa, and Clash screens persist locally. The Genshin and WuWa screens show provider classification, availability, and data age, but no remote provider is connected: HoYoLAB and the Kuro launcher require credentials and undocumented APIs. Clash export import is experimental: it validates confirmed entry fields, maps `data` IDs through a community-derived catalog, and uses the export timestamp for finish times. A real sanitized export fixture is still missing, so the schema is not officially verified. This starter does **not** yet include live game API integration or OCR. Notification reminders for resource thresholds and upgrade completion are scheduled from locally stored timestamps. Implement the remaining phases in `PLAN.md`.
+- Home dashboard numbers are still mock/demo values and are labeled accordingly.
+- Manual values saved from the Genshin, WuWa, and Clash screens persist locally in Room.
+- No remote provider is connected: HoYoLAB and the Kuro launcher require credentials and undocumented APIs. The Genshin and WuWa screens show provider classification, availability, and data age only.
+- Clash export import is experimental: it validates confirmed entry fields, maps `data` IDs through a community-derived catalog, and uses the export timestamp for finish times. A real sanitized export fixture is still missing, so the schema is not officially verified.
+- No OCR or live game API integration.
+- Notification reminders are scheduled from locally stored timestamps with AlarmManager. Exact timing depends on the exact-alarm permission; without it alarms fall back to inexact delivery and may be delayed by Doze or OEM battery management.
+
+Implement the remaining phases in `PLAN.md`.
+
+## Permissions
+| Permission | Why |
+|---|---|
+| `POST_NOTIFICATIONS` | Resource threshold and upgrade completion reminders (Android 13+; requested at runtime). |
+| `SCHEDULE_EXACT_ALARM` | Exact reminder timing on Android 12+. Without it the app uses inexact alarms. |
+| `RECEIVE_BOOT_COMPLETED` | Rebuild alarms after reboot; time and timezone changes also trigger rescheduling. |
+| `INTERNET` | Reserved for future verified provider adapters. The app currently works fully offline. |
+
+No game account credentials are collected or stored.
+
+## Backup and restore
+Settings → Backup & restore writes a versioned JSON file of the Room data and appearance preferences through the Storage Access Framework, and restores one after confirmation. Restore merges by natural key: snapshots match on game/resource type, timers on village/category/item, and appearance settings are replaced. A malformed or oversized file is rejected before anything is written.
+
+Android Auto Backup additionally covers the Room database and DataStore preferences (`app/src/main/res/xml/backup_rules.xml` and `data_extraction_rules.xml`). Alarm bookkeeping is excluded because reminders are rebuilt from stored timestamps on first launch and after reboot.
+
+## Battery and background behavior
+The app uses no foreground service or continuous background work; reminders are one-shot AlarmManager alarms. Doze and aggressive OEM battery optimization can delay inexact alarms. Users can grant exact-alarm scheduling in system settings for precise timing. Verify on a physical device with battery optimization enabled before release.
+
+## CI and release signing
+`.github/workflows/build-apk.yml` builds the debug APK and runs unit tests on every push and pull request, and uploads the debug APK as a workflow artifact. When a release keystore is configured it also builds and uploads a signed release APK.
+
+Add these GitHub repository secrets to enable the signed release:
+- `KEYSTORE_BASE64`: base64-encoded release keystore file.
+- `KEYSTORE_PASSWORD`
+- `KEY_ALIAS`
+- `KEY_PASSWORD`
+
+The Gradle signing config reads `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` from the environment. Without them, `assembleRelease` produces an unsigned APK.
 
 ## Open in VS Code
 1. Extract the ZIP.

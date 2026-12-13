@@ -57,6 +57,33 @@ class SettingsRepository(context: Context) {
             it[accentKey(game, "secondary")] = secondary
         }
     }
+
+    suspend fun restore(settings: SavedSettings) {
+        dataStore.edit { prefs ->
+            val glassMode = settings.glassMode
+            if (glassMode != null) {
+                prefs[GLASS_MODE] = glassMode
+            } else {
+                prefs.remove(GLASS_MODE)
+            }
+            val themeMode = settings.themeMode
+            if (themeMode != null) {
+                prefs[THEME_MODE] = themeMode
+            } else {
+                prefs.remove(THEME_MODE)
+            }
+            GAME_NAMES.forEach { game ->
+                prefs.remove(accentKey(game, "primary"))
+                prefs.remove(accentKey(game, "secondary"))
+            }
+            settings.accents.forEach { (game, accent) ->
+                if (game in GAME_NAMES) {
+                    prefs[accentKey(game, "primary")] = accent.primary
+                    prefs[accentKey(game, "secondary")] = accent.secondary
+                }
+            }
+        }
+    }
 }
 
 private val GLASS_MODE = stringPreferencesKey("glass_mode")
