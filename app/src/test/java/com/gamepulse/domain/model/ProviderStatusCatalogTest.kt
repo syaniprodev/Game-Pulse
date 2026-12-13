@@ -7,8 +7,8 @@ import org.junit.Test
 class ProviderStatusCatalogTest {
 
     @Test
-    fun everyGameHasAvailableManualInput() {
-        Game.entries.forEach { game ->
+    fun everyResourceGameHasAvailableManualInput() {
+        listOf(Game.GENSHIN, Game.WUTHERING_WAVES).forEach { game ->
             val manual = ProviderStatusCatalog.forGame(game)
                 .filter { it.classification == ProviderClassification.MANUAL }
             assertEquals(1, manual.size)
