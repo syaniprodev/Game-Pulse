@@ -25,7 +25,7 @@ Android-native game resource and upgrade monitor. This repository is a **starter
 - HoYoLAB sync is implemented but unofficial: it uses the private daily-note endpoint with the user's own cookie, the DS signature profile is unconfirmed, and there is no background sync. See `docs/HOYOLAB_SYNC.md`.
 - WuWa launcher sync is implemented but unofficial: it uses the undocumented PC launcher widget endpoint with a user-supplied `oauthCode`, UID, and region. Kuro does not document the API. See `docs/WUWA_SYNC.md`.
 - Screenshot OCR is experimental: it uses the bundled ML Kit Latin model on-device and a conservative parser that requires a visible resource label. The image is never uploaded or saved, and nothing is stored until the user confirms a candidate. Exact in-game layouts are unverified. See `docs/SCREENSHOT_IMPORT.md`.
-- Clash export import is experimental: it validates confirmed entry fields, maps `data` IDs through a community-derived catalog, and uses the export timestamp for finish times. A real sanitized export fixture is still missing, so the schema is not officially verified.
+- Clash export import is experimental: it validates confirmed entry fields, maps `data` IDs through a community-derived catalog, and uses the export timestamp for finish times. Parser tests are backed by a real sanitized export fixture, but the schema is undocumented by Supercell and some catalog IDs and `cnt` semantics remain unconfirmed.
 - Clash of Clans: no OCR or live game API integration; timers come only from the in-game export snapshot and manual entry.
 - Notification reminders are scheduled from locally stored timestamps with AlarmManager. Exact timing depends on the exact-alarm permission; without it alarms fall back to inexact delivery and may be delayed by Doze or OEM battery management.
 
@@ -52,7 +52,9 @@ Android Auto Backup additionally covers the Room database and DataStore preferen
 The app uses no foreground service or continuous background work; reminders are one-shot AlarmManager alarms. Doze and aggressive OEM battery optimization can delay inexact alarms. Users can grant exact-alarm scheduling in system settings for precise timing. Verify on a physical device with battery optimization enabled before release.
 
 ## CI and release signing
-`.github/workflows/build-apk.yml` builds the debug APK and runs unit tests on every push and pull request, and uploads the debug APK as a workflow artifact. When a release keystore is configured it also builds and uploads a signed release APK.
+`.github/workflows/build-apk.yml` builds the debug APK and runs unit tests on pushes to `main`, pull requests, and manual dispatch, and uploads the debug APK as a workflow artifact. When a release keystore is configured it also builds and uploads a signed release APK.
+
+`.github/workflows/instrumented-tests.yml` runs `connectedDebugAndroidTest` on an x86_64 API 34 emulator for pushes to `main` and `fix-fase-*` branches, pull requests, and manual dispatch, and uploads the test reports.
 
 Add these GitHub repository secrets to enable the signed release:
 - `KEYSTORE_BASE64`: base64-encoded release keystore file.
@@ -94,12 +96,12 @@ Inspected machine (Windows, December 2026):
 | JDK | Not installed (`java` absent, `JAVA_HOME` empty) | JDK 17+ |
 | Gradle | Not installed; no `gradlew`/wrapper JAR in the project | Gradle 9.6.0 (wrapper recommended) |
 | Android SDK | `%LOCALAPPDATA%\Android\Sdk` | — |
-| SDK Platform | `android-34` only | `android-37` (compileSdk 37) |
-| Build Tools | `30.0.3`, `34.0.0` | `36.0.0` |
+| SDK Platform | `android-34`, `android-37.1` | `android-37.1` (compileSdk 37, minor 1) |
+| Build Tools | `30.0.3`, `34.0.0`, `36.0.0` | `36.0.0` |
 | platform-tools (adb) | Present; no devices attached | optional device/emulator |
 | emulator | Not installed | optional |
 
-Building on this machine is blocked until the JDK, Gradle wrapper, SDK Platform 37, and Build Tools 36.0.0 are installed. The SDK manager is available at `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat`.
+Building on this machine is blocked until the JDK and the Gradle wrapper (`gradlew`, `gradle-wrapper.jar`) are installed; SDK Platform 37.1 and Build Tools 36.0.0 are already present. The SDK manager is available at `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat`.
 
 ## Suggested first Kilo Code task
 
