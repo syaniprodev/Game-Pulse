@@ -25,7 +25,7 @@
 - Unique-index upsert behavior for resource snapshots and upgrade timers.
 - DataStore appearance and accent persistence.
 - HoYoLAB credential store round trip with the Android Keystore codec (requires a device or emulator; the codec cannot run on the JVM).
-- Alarm scheduling/cancellation and reboot restoration. Not automated yet: it needs a device or emulator, and only the reminder planner and allocator have JVM tests today.
+- Alarm scheduling/cancellation, diff replacement, and persisted state: `ReminderSchedulerTest` (androidTest against the real `AlarmManager` on the CI emulator). Reboot restoration, Doze, battery saver, and OEM restrictions remain manual; see `docs/BATTERY_TESTING.md`.
 - Import transaction rollback on malformed data.
 
 ## UI tests
