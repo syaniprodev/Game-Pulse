@@ -1,0 +1,45 @@
+# GamePulse
+
+Android-native game resource and upgrade monitor. This repository is a **starter project** for VS Code + Kilo Code.
+
+## Included
+- Native Kotlin + Jetpack Compose app shell.
+- Five-page morphing pill navigation.
+- Demo dashboard cards for Genshin, WuWa, and Clash of Clans.
+- Runtime Liquid Glass modes: Minimal / Balance / Full (Balance default).
+- Dark/light theme switch.
+- Independent adaptive primary/secondary accent customization for each game.
+- Appearance, glass intensity, and per-game accents persisted via DataStore.
+- Selective UI reference notes and the original user-supplied `aw.html` in `design-reference/`.
+- Kilo Code instructions and staged roadmap.
+
+## Important current limitations
+The visible numbers are mock/demo values. This starter does **not** yet include live game API integration, persistent Room storage, OCR, Clash export parsing, or notification scheduling. The UI labels demo content accordingly. Implement those in the phases in `PLAN.md`.
+
+## Open in VS Code
+1. Extract the ZIP.
+2. Open the extracted `GamePulse` folder in VS Code.
+3. Open Kilo Code and ask it to read `AGENTS.md`, `SPEC.md`, `PLAN.md`, and `docs/` before editing.
+4. Ensure JDK 17+ and Android SDK Platform 37 / Build Tools are installed.
+5. The project is configured for AGP 9.5.0 + Gradle 9.6.0. To create the Gradle wrapper scripts/JAR on your machine, run `gradle wrapper --gradle-version 9.6.0 --distribution-type bin` from this folder if a compatible Gradle installation is available. Then use `gradlew.bat :app:assembleDebug` on Windows.
+
+A helper script is provided at `tools/bootstrap-wrapper.ps1` for Windows. It requires a local `gradle` command.
+
+## Build configuration baseline
+- Android Gradle Plugin: 9.5.0
+- Gradle distribution: 9.6.0
+- Kotlin / Compose compiler plugin: 2.4.10
+- Compose BOM: 2026.12.00
+- compileSdk: 37
+- targetSdk: 36
+- minSdk: 26
+- Java compatibility: 17
+
+Check the installed Android Studio / SDK toolchain before changing versions. The starter intentionally does not bundle the Android SDK or Gradle distribution.
+
+## Suggested first Kilo Code task
+
+> Read AGENTS.md, SPEC.md, PLAN.md, and docs/UI_DESIGN_SYSTEM.md. Inspect the project and my local JDK/Android SDK/Gradle environment. Do not implement game APIs yet. First review the Compose UI shell, fix any build issues, and make Glass modes, per-game color customization, and morphing navigation robust and responsive. Keep all sample values visibly marked DEMO. Report files changed and actual build/test results.
+
+## Reference
+`design-reference/aw.html` is for design analysis only. Do not embed it into the APK or copy its entire UI. See `docs/UI_DESIGN_SYSTEM.md` for the approved subset.
