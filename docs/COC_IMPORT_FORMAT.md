@@ -17,10 +17,11 @@ The exact export schema has not yet been committed. Do not invent property names
 - Fields seen beyond `data`/`lvl`/`cnt`/`timer`: `weapon`, `gear_up`, `types` (nested objects with `modules`), `helper_cooldown`, and `helper_recurrent`. Helper entries have a cooldown, not an upgrade `timer`.
 - 184 entries carry `cnt`, and 30 path + `data` pairs repeat with different levels or counts.
 - None of the 9 entries with an active `timer` carries `cnt`; `cnt` appears only on non-timer entries (71 entries have `cnt` != 1, including walls with counts up to 307). This fixture gives no evidence that `cnt` multiplies an upgrade timer, so parser v1 keeps it unexpanded.
-- 76 of the 283 distinct `data` IDs in this export have no row in `CocDataCatalog` yet.
+- 76 of the 283 distinct `data` IDs in this export have no row in `CocDataCatalog` yet (a narrower entry selection; a full-tree recount finds 295 distinct IDs, 85 without a catalog row).
+- The 85 uncatalogued IDs group by export section as: 38 decorations and 31 obstacles (cosmetic entries with no upgrade timer), 3 units (`4000195`-`4000197`), 2 hero equipment (`90000062`, `90000063`), 9 crafted-defense module stat IDs (`102000033`-`102000041`), and 2 buildings now named from the rahulkhatri137 gist (`1000047` B.O.T.O's Shack, `1000106` Squad Barracks). The `clash-of-clans-data` `main` branch (December 2026) confirms only the crafted-defense module IDs; the remaining IDs have no row there or in the two cross-check gists.
 
 ## Still required for verified schema support
-- Confirmation of the remaining catalog IDs (76 of 283 missing in the fixture above) against a second independent source.
+- Confirmation of the remaining catalog IDs against a second independent source. Most are cosmetic decorations and obstacles; only 3 units (`4000195`-`4000197`) and 2 hero equipment IDs (`90000062`, `90000063`) could affect tracked entities.
 - A decision on versioning if Supercell changes the shape; parser v1 is the current structural contract.
 - Confirmation of the `cnt` semantics before expanding one entry into several timers.
 
