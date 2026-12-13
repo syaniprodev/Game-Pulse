@@ -57,6 +57,18 @@ class CocExportParserTest {
     }
 
     @Test
+    fun countIsRetainedButNeverMultipliesATimer() {
+        val section = CocExportSection(
+            path = listOf("buildings"),
+            entries = listOf(CocExportEntry(1000015, level = 3, count = 5, remainingSeconds = 600))
+        )
+
+        val timers = section.toUpgradeTimers(VillageType.HOME_VILLAGE, now, now)
+
+        assertEquals(1, timers.size)
+    }
+
+    @Test
     fun missingExportTimestampFallsBackToImportTime() {
         val section = CocExportSection(
             path = listOf("buildings"),
