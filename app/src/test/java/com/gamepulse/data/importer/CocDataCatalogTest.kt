@@ -23,6 +23,16 @@ class CocDataCatalogTest {
     }
 
     @Test
+    fun crossCheckedNewerIdsResolveInTheirVillages() {
+        val squadBarracks = CocDataCatalog.item(1000106)
+        assertEquals("Squad Barracks", squadBarracks?.name)
+        assertEquals(VillageType.HOME_VILLAGE, squadBarracks?.village)
+        assertEquals("Barch Squad", CocDataCatalog.item(4000195)?.name)
+        assertEquals("Giant Wizard Squad", CocDataCatalog.item(4000196)?.name)
+        assertEquals("Wall Breaker Squad", CocDataCatalog.item(4000197)?.name)
+    }
+
+    @Test
     fun unknownIdsRemainUnknown() {
         assertNull(CocDataCatalog.item(-1))
     }
