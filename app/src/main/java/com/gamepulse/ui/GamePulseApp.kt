@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
+import com.gamepulse.MainActivity
 import com.gamepulse.domain.model.Game
 import com.gamepulse.domain.model.GameMechanics
 import com.gamepulse.domain.model.ProviderStatusCatalog
@@ -60,6 +61,13 @@ import com.gamepulse.ui.util.rememberReducedMotion
 import com.gamepulse.ui.util.toComposeColor
 import com.gamepulse.ui.util.toHex
 
+private fun tabForGame(gameName: String?): AppTab = when (gameName) {
+    Game.GENSHIN.name -> AppTab.GENSHIN
+    Game.WUTHERING_WAVES.name -> AppTab.WUWA
+    Game.CLASH_OF_CLANS.name -> AppTab.CLASH
+    else -> AppTab.HOME
+}
+
 @Composable
 fun rememberGamePulseViewModel(): GamePulseViewModel {
     val context = LocalContext.current
@@ -73,12 +81,16 @@ fun rememberGamePulseViewModel(): GamePulseViewModel {
 
 @Composable
 fun GamePulseApp() {
+    val context = LocalContext.current
     val viewModel = rememberGamePulseViewModel()
     val saved by viewModel.settings.collectAsState()
     val snapshots by viewModel.snapshots.collectAsState()
     val upgradeTimers by viewModel.upgradeTimers.collectAsState()
 
-    var selectedTabName by rememberSaveable { mutableStateOf(AppTab.HOME.name) }
+    val launchTab = remember(context) {
+        tabForGame((context as? ComponentActivity)?.intent?.getStringExtra(MainActivity.EXTRA_GAME))
+    }
+    var selectedTabName by rememberSaveable { mutableStateOf(launchTab.name) }
     var clashVillageName by rememberSaveable { mutableStateOf(VillageType.HOME_VILLAGE.name) }
 
     val glassMode = GlassMode.entries.find { it.name == saved.glassMode } ?: GlassMode.BALANCE

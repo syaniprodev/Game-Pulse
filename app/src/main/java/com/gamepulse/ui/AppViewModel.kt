@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.gamepulse.core.notification.ReminderRequestCodeStore
 import com.gamepulse.core.notification.ReminderScheduler
 import com.gamepulse.core.security.KeystoreSecretCodec
 import com.gamepulse.data.SavedSettings
@@ -52,6 +53,7 @@ class GamePulseViewModel(application: Application) : AndroidViewModel(applicatio
     private val backupRepository = BackupRepository(application, database, settingsRepository)
     private val manualProvider = ManualResourceProvider(resourceRepository)
     private val reminderScheduler = ReminderScheduler(application)
+    private val reminderRequestCodes = ReminderRequestCodeStore(application)
 
     val hoYoLabStore = HoYoLabCredentialStore(application, KeystoreSecretCodec())
     val hoYoLabProvider =
@@ -88,7 +90,12 @@ class GamePulseViewModel(application: Application) : AndroidViewModel(applicatio
             }.collect { (resourceSnapshots, upgradeTimersList) ->
                 withContext(Dispatchers.IO) {
                     reminderScheduler.reschedule(
-                        ReminderPlanner.plan(resourceSnapshots, upgradeTimersList, Instant.now())
+                        ReminderPlanner.plan(
+                            resourceSnapshots,
+                            upgradeTimersList,
+                            Instant.now(),
+                            reminderRequestCodes
+                        )
                     )
                 }
             }

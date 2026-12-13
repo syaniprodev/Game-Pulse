@@ -1,6 +1,7 @@
 package com.gamepulse.ui.components
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.gamepulse.core.notification.NotificationChannels
 import com.gamepulse.core.notification.ReminderScheduler
 import com.gamepulse.ui.model.GameAccent
 import com.gamepulse.ui.model.GlassMode
@@ -47,16 +49,19 @@ fun NotificationSettingsCard(
     var notificationsEnabled by remember {
         mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
     }
+    var blockedChannels by remember { mutableStateOf(readBlockedChannels(context)) }
     var exactAllowed by remember { mutableStateOf(scheduler.canScheduleExactAlarms()) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
         notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        blockedChannels = readBlockedChannels(context)
     }
     DisposableEffect(activity) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+                blockedChannels = readBlockedChannels(context)
                 exactAllowed = scheduler.canScheduleExactAlarms()
             }
         }
@@ -103,6 +108,17 @@ fun NotificationSettingsCard(
                 )
             }
         }
+        if (notificationsEnabled && blockedChannels.any) {
+            val blockedLabels = listOfNotNull(
+                "Resource".takeIf { blockedChannels.resource },
+                "Upgrade".takeIf { blockedChannels.upgrade }
+            ).joinToString(", ")
+            Text(
+                "Channel diblokir: $blockedLabels. Aktifkan di pengaturan notifikasi.",
+                color = subColor,
+                fontSize = 11.sp
+            )
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             if (exactAllowed) {
@@ -127,6 +143,20 @@ fun NotificationSettingsCard(
             ) { Text("Izinkan alarm presisi") }
         }
     }
+}
+
+private data class BlockedChannels(val resource: Boolean, val upgrade: Boolean) {
+    val any: Boolean get() = resource || upgrade
+}
+
+private fun readBlockedChannels(context: Context): BlockedChannels {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    fun blocked(channelId: String): Boolean =
+        manager.getNotificationChannel(channelId)?.importance == NotificationManager.IMPORTANCE_NONE
+    return BlockedChannels(
+        resource = blocked(NotificationChannels.RESOURCE_ALERTS),
+        upgrade = blocked(NotificationChannels.UPGRADE_ALERTS)
+    )
 }
 
 private fun Context.startSettings(intent: Intent) {
