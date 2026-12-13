@@ -16,6 +16,7 @@ The exact export schema has not yet been committed. Do not invent property names
 - 327 entry-like objects, 9 with an active `timer`: Home Village buildings, units, one hero and one pet; Builder Base buildings and one hero.
 - Fields seen beyond `data`/`lvl`/`cnt`/`timer`: `weapon`, `gear_up`, `types` (nested objects with `modules`), `helper_cooldown`, and `helper_recurrent`. Helper entries have a cooldown, not an upgrade `timer`.
 - 184 entries carry `cnt`, and 30 path + `data` pairs repeat with different levels or counts.
+- None of the 9 entries with an active `timer` carries `cnt`; `cnt` appears only on non-timer entries (71 entries have `cnt` != 1, including walls with counts up to 307). This fixture gives no evidence that `cnt` multiplies an upgrade timer, so parser v1 keeps it unexpanded.
 - 76 of the 283 distinct `data` IDs in this export have no row in `CocDataCatalog` yet.
 
 ## Still required for verified schema support
