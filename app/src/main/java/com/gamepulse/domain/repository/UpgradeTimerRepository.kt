@@ -14,5 +14,7 @@ interface UpgradeTimerRepository {
 
     suspend fun updateFinishAt(id: Long, finishAt: Instant, updatedAt: Instant): Result<Unit>
 
+    suspend fun replaceBySource(sourceId: String, timers: List<UpgradeTimer>): Result<Unit>
+
     suspend fun delete(id: Long): Result<Unit>
 }

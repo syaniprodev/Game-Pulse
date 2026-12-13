@@ -12,7 +12,9 @@
 - Manual entry validation (blank, non-numeric, out-of-range resource values, timer minutes, item names).
 - Duration formatting for countdowns.
 - Entity / domain mapping round trips and corrupt-row dropping.
-- Import parser fixtures for every supported schema version.
+- Import parser fixtures for every supported schema version. The current structural v1 fixture is synthetic because no real Clash export fixture exists yet.
+- Clash structural parser: section grouping, export timestamp, timer mapping, catalog names, section-based village/category, duplicate data-ID naming, malformed JSON, missing `data`, invalid field types, empty/inactive entries, and unknown entry fields.
+- Upgrade timer village/category invariants, including Pet House only in Home Village.
 
 ## Integration tests
 - Room insert/update/delete and migration (requires an Android device or emulator).

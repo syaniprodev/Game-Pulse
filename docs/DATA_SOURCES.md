@@ -13,11 +13,19 @@ This register is intentionally conservative. No adapter should be implemented fr
 | WuWa | Manual Waveplate entry | Manual | None | User-entered waveplate count, crystal storage, timestamp | Primary fallback | Available |
 | Clash | In-game village Data Export (`Settings → More Settings → Data Export → Copy`) | Official game feature; JSON snapshot; schema not officially documented | None | Buildings, walls, traps, troops, spells, heroes, pets, equipment, builder huts, helpers, and remaining upgrade timers for Home Village and Builder Base | Manual timer entry | Format confirmed as JSON text with entries keyed `data` / `lvl` / `cnt` / `timer`. Exact versioned schema still requires a real sanitized export fixture from the user |
 | Clash | Supercell official API (`developer.clashofclans.com`) | Official | Developer JWT with IP allowlist | Player profile, troop/hero levels, clan, leagues, achievements. **No builder or upgrade timers** | Export snapshot | Supplement only; cannot drive upgrade countdowns |
+| Clash | `clash-of-clans-data` 0.19.1 (`dataId` catalog) | Community | Local JSON package, MIT | `dataId` to entity name and Home Village / Builder Base classification | Community gists for cross-check; GoblinsFarm names | Used by `CocDataCatalog`; not an official Supercell schema. Attribution in `docs/THIRD_PARTY_NOTICES.md` |
 
 ## Key findings
 - No public official API provides Genshin Resin or WuWa Waveplate values. Both require user-supplied session credentials against undocumented endpoints, or manual entry.
 - Clash upgrade timers are only available from the in-game village export snapshot, not from the official Supercell API.
+- Clash `data` ID names are community-derived, not documented by Supercell; confirm them against a real sanitized export.
 - Session cookies and `oauthCode` values are credentials: store them only in secure local storage, never log or commit them, and never ask for game account passwords.
+
+## Phase 5 adapter status (implemented December 2026)
+- The manual adapter is the only enabled resource source. `ManualResourceProvider` saves a `ResourceSnapshot` with `sourceId = "manual"`, `SyncStatus.MANUAL`, and an absolute `observedAt` timestamp.
+- HoYoLAB and WuWa launcher adapters are not implemented. This register documents fields and access constraints, not a verified endpoint, full schema, or sanitized fixture; implementing them now would invent API details.
+- The Genshin and WuWa screens show each provider's classification, availability, and the age of the stored snapshot. A `SYNCED` snapshot older than one hour displays `STALE`; manual snapshots remain `MANUAL`.
+- No provider credentials are collected or stored yet. Rate-limit and backoff handling is deferred with the remote adapters and must be added when a verified endpoint, authentication flow, and sanitized fixture exist.
 
 ## Provider acceptance checklist
 - Source URL and owner.

@@ -934,38 +934,43 @@
         <h2>Import &amp; tracking Clash of Clans</h2>
         <p>Export desa sebagai snapshot, dipisah Home Village dan Builder Base.</p>
       </div>
-      <span class="chip todo">Belum dimulai</span>
+      <span class="chip partial">Sebagian</span>
     </header>
     <div class="tasks">
       <div class="task todo" data-status="todo">
         <span class="marker" aria-hidden="true"></span>
         <div class="task-body">
           <div class="task-title">Sample export tersanitasi dari pengguna atau sumber terdokumentasi <span class="mini todo">Belum</span></div>
+          <p class="note">Fixture unit masih sintetis; skema export resmi belum terverifikasi.</p>
         </div>
       </div>
-      <div class="task todo" data-status="todo">
+      <div class="task partial" data-status="partial">
         <span class="marker" aria-hidden="true"></span>
         <div class="task-body">
-          <div class="task-title">Parser berversi dan pemetaan field <span class="mini todo">Belum</span></div>
-          <div class="tags"><code>docs/COC_IMPORT_FORMAT.md</code></div>
+          <div class="task-title">Parser berversi dan pemetaan field <span class="mini partial">Sebagian</span></div>
+          <p class="note">Structural parser v1 + katalog komunitas untuk nama/desa; <code>timestamp</code> export dipakai. Fixture export resmi belum ada.</p>
+          <div class="tags"><code>docs/COC_IMPORT_FORMAT.md</code><code>CocExportParser.kt</code></div>
         </div>
       </div>
-      <div class="task todo" data-status="todo">
+      <div class="task partial" data-status="partial">
         <span class="marker" aria-hidden="true"></span>
         <div class="task-body">
-          <div class="task-title">Validasi sebelum update database; data lama dipertahankan bila parse gagal <span class="mini todo">Belum</span></div>
+          <div class="task-title">Validasi sebelum update database; data lama dipertahankan bila parse gagal <span class="mini partial">Sebagian</span></div>
+          <p class="note">Parser ketat dan replace Room transaksional sudah ada; build/test belum dijalankan di mesin ini.</p>
         </div>
       </div>
-      <div class="task todo" data-status="todo">
+      <div class="task partial" data-status="partial">
         <span class="marker" aria-hidden="true"></span>
         <div class="task-body">
-          <div class="task-title">Pemisahan Home Village / Builder Base, Pet House tetap di Home Village <span class="mini todo">Belum</span></div>
+          <div class="task-title">Pemisahan Home Village / Builder Base, Pet House tetap di Home Village <span class="mini partial">Sebagian</span></div>
+          <p class="note">Desa disarankan dari katalog/tipe section dan bisa dioverride; invariant domain menolak Pet House di Builder Base.</p>
         </div>
       </div>
-      <div class="task todo" data-status="todo">
+      <div class="task partial" data-status="partial">
         <span class="marker" aria-hidden="true"></span>
         <div class="task-body">
-          <div class="task-title">Re-import dan koreksi timer manual <span class="mini todo">Belum</span></div>
+          <div class="task-title">Re-import dan koreksi timer manual <span class="mini partial">Sebagian</span></div>
+          <p class="note">Re-import mengganti baris <code>coc-export</code> dalam satu transaksi; koreksi finish time tersedia dari kartu timer.</p>
         </div>
       </div>
     </div>

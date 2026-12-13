@@ -9,15 +9,15 @@ The exact export schema has not yet been committed. Do not invent property names
 - The official Supercell API does not expose running builder timers, so the export is the only timer source.
 - The schema is undocumented by Supercell and changes with game updates; no version field is guaranteed.
 
-## Still required before writing a parser
+## Still required for verified schema support
 - A real, sanitized export fixture from the user (both villages, with at least one active upgrade, laboratory research, and a pet upgrade).
-- Field mapping of `data` IDs to building/troop/pet names from a verified source.
-- Decision on how to version and validate the format, and how to reject unknown-but-plausible shapes.
+- Confirmation of the remaining catalog IDs against a real fixture or a second independent source.
+- A decision on versioning if Supercell changes the shape; parser v1 is the current structural contract.
 
 Until those exist, treat the export as `Experimental` and keep manual timer entry working.
 
 ## Import flow
-1. User explicitly chooses/pastes an export.
+1. User explicitly chooses/pastes an export. The Clash screen accepts pasted JSON or a file chosen through the system document picker (read once, never uploaded).
 2. Parser identifies format/version and validates required structure.
 3. Parse into a temporary normalized model.
 4. Validate village identity and supported fields.
@@ -36,3 +36,20 @@ Until those exist, treat the export as `Experimental` and keep manual timer entr
 
 ## Snapshot semantics
 Export is a point-in-time snapshot. Local countdowns are calculated from stored absolute finish timestamps. Re-import or manually correct after potion use, speedups, or starting new activity.
+
+## Implemented parser contract (Experimental, parser v1)
+`data/importer/CocExportParser` is a strict structural parser. It does not assume any top-level section names because none are confirmed:
+
+- Walks the JSON tree and treats an object containing `data`, `lvl`, `cnt`, or `timer` as an entry.
+- Requires `data` to be a non-negative integer. `lvl`, `cnt`, and `timer` must be non-negative integers when present; `timer` entries above ten years are rejected.
+- Rejects an object that has `timer`/`lvl`/`cnt` but no `data`, malformed JSON, an empty document, excessive depth, documents over 2,000,000 characters, and more than 5000 entries. File import reads at most that character budget before the parser rejects an oversized document.
+- Groups entries by their JSON path and keeps only entries with `timer > 0` as active upgrades. Unknown entry fields are reported in the preview, not silently discarded.
+- Reads the root `timestamp` (seconds) when present and rejects a non-integer value. Finish times are `timestamp + timer`; without a timestamp the import time is used and confidence drops to low.
+- Maps `data` IDs to names and Home Village / Builder Base through `CocDataCatalog`, derived from the MIT-licensed `clash-of-clans-data` 0.19.1 package. Cross-check: the pghant gist had 117 common IDs, 113 identical and 4 name divergences (2 pet IDs swapped, 2 labels); the updated rahulkhatri137 fork had 189 common IDs, all identical. GoblinsFarm data has no `dataId` field, so it cannot confirm IDs. See `docs/THIRD_PARTY_NOTICES.md`.
+- Suggests a village per section from the catalog, then from the confirmed section type (`*2` is Builder Base). The user can override; an unknown section still requires an explicit choice. An assignment that would violate a domain invariant (for example a `pets` section assigned to Builder Base) is rejected in the preview with a clear message before any timer is built.
+- Derives the category from the section type: `buildings`/`traps`/`heroes` = builder, `units`/`spells`/`siege_machines` = laboratory, `pets` = Pet House, Builder Base structures = Master Builder, Builder Base units = Star Laboratory. Unknown sections stay `OTHER`.
+- Confidence is medium when both the catalog row and the export timestamp are known, otherwise low. Source is `coc-export`.
+- Retains `cnt` on the parsed entry but does not expand it into multiple timers; its timer semantics are unverified.
+- Re-import replaces existing `coc-export` rows in one Room transaction. Manual timers are kept, but a correction made to an imported row is replaced by the next import. A parse or insert failure leaves the previous rows intact.
+
+Still missing: a real sanitized export fixture. The catalog is community-derived, not an official Supercell schema, and the unit fixture is synthetic.

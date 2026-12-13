@@ -16,7 +16,7 @@ Android-native game resource and upgrade monitor. This repository is a **starter
 - Kilo Code instructions and staged roadmap.
 
 ## Important current limitations
-The Home dashboard numbers are still mock/demo values and are labeled accordingly. Manual values saved from the Genshin, WuWa, and Clash screens persist locally. This starter does **not** yet include live game API integration, OCR, Clash export parsing, or notification scheduling. Implement those in the phases in `PLAN.md`.
+The Home dashboard numbers are still mock/demo values and are labeled accordingly. Manual values saved from the Genshin, WuWa, and Clash screens persist locally. The Genshin and WuWa screens show provider classification, availability, and data age, but no remote provider is connected: HoYoLAB and the Kuro launcher require credentials and undocumented APIs. Clash export import is experimental: it validates confirmed entry fields, maps `data` IDs through a community-derived catalog, and uses the export timestamp for finish times. A real sanitized export fixture is still missing, so the schema is not officially verified. This starter does **not** yet include live game API integration or OCR. Notification reminders for resource thresholds and upgrade completion are scheduled from locally stored timestamps. Implement the remaining phases in `PLAN.md`.
 
 ## Open in VS Code
 1. Extract the ZIP.

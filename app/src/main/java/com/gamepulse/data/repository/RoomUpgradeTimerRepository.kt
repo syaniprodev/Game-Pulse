@@ -34,6 +34,15 @@ class RoomUpgradeTimerRepository(private val dao: UpgradeTimerDao) : UpgradeTime
         Result.failure(DataError.Local(e))
     }
 
+    override suspend fun replaceBySource(sourceId: String, timers: List<UpgradeTimer>): Result<Unit> = try {
+        dao.replaceBySource(sourceId, timers.map { it.toEntity() })
+        Result.success(Unit)
+    } catch (e: IllegalArgumentException) {
+        Result.failure(DataError.InvalidInput(e.message ?: "Invalid upgrade timer"))
+    } catch (e: SQLiteException) {
+        Result.failure(DataError.Local(e))
+    }
+
     override suspend fun delete(id: Long): Result<Unit> = try {
         dao.deleteById(id)
         Result.success(Unit)

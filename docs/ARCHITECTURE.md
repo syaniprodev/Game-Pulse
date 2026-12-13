@@ -60,3 +60,28 @@ Create packages only when implementation reaches the relevant phase; avoid empty
 - Rows with unknown enum values or invalid stored data are dropped during mapping instead of crashing the Flow.
 - Manual input values are validated by `ManualEntryValidator` before a domain model is constructed; domain constructors keep their own invariants as a second line of defense.
 - Database schema JSON is exported to `app/schemas` on the first Gradle build and should be committed once generated.
+
+## Clash import (Phase 6, partial)
+
+- `data/importer/CocExportParser` validates the pasted export structurally and returns sections keyed by JSON path, plus the root export timestamp when present.
+- `CocDataCatalog` maps `data` IDs to names and village. It is derived from the MIT-licensed `clash-of-clans-data` package and cross-checked against a second community mapping; attribution is in `docs/THIRD_PARTY_NOTICES.md`.
+- `CocTimerMapper` derives village suggestions and timer categories from the confirmed section type, and computes `finishAt` from the export timestamp instead of the paste time.
+- The UI pre-fills suggested villages per section and lets the user override them. Unknown sections still require an explicit choice. `CocExportSection.incompatibleCategory` blocks assignments that would break a category/village invariant (such as Pet House in Builder Base) before timer construction.
+- The import card accepts pasted JSON or a document chosen through the Storage Access Framework; the file is read locally with a bounded character budget (2,000,000) and never uploaded.
+- `replaceBySource("coc-export", timers)` runs delete-and-insert in one Room transaction, so re-import replaces imported rows while manual timers survive, and failures keep the previous snapshot.
+- `UpgradeTimer` rejects `PET_HOUSE`, `LABORATORY`, and `BUILDER` outside Home Village, and `MASTER_BUILDER`/`STAR_LABORATORY` outside Builder Base.
+- A real sanitized export fixture is still required before claiming official schema support.
+
+## Providers and source freshness (Phase 5)
+
+- `ManualResourceProvider` is the enabled adapter for Genshin Resin and WuWa Waveplate. It centralizes `sourceId = "manual"`, `SyncStatus.MANUAL`, and the clock-based `observedAt` timestamp before calling `ResourceRepository.save`.
+- `ProviderStatusCatalog` is the single source of provider classification and availability shown in the Genshin and WuWa screens. HoYoLAB and the Kuro launcher are listed as credential-required and unconnected; no endpoint or payload is implemented from partial documentation.
+- `SourceFreshness` derives snapshot age from `observedAt` and relabels only `SYNCED` snapshots as `STALE` after one hour. Manual, offline, and unknown statuses keep their stored meaning. The one-hour window is a display policy, not a data-validity rule.
+- Remote sync, credential storage, and rate-limit/backoff remain unimplemented until a verified endpoint, authentication flow, and sanitized response fixture exist.
+
+## Notification engine (Phase 4)
+
+- `domain/reminder/ReminderPlanner` derives resource threshold (80/90/100%) and upgrade completion reminders from absolute timestamps. Request codes are stable 32-bit hashes of game/resource/threshold or timer id, so re-planning replaces instead of duplicating alarms.
+- `core/notification/ReminderScheduler` owns AlarmManager scheduling: exact alarms when the platform permits, `setAndAllowWhileIdle` inexact fallback otherwise. It cancels the previously scheduled plan before scheduling a new one, and pending codes are tracked in SharedPreferences.
+- `ReminderReceiver` posts to the `resource_alerts` / `upgrade_alerts` channels and drops a reminder when notification permission is missing. `BootReceiver` re-plans after boot, time change, or timezone change from Room data.
+- Android 13+ notification permission and Android 12+ exact-alarm permission are surfaced in Settings; denial keeps inexact reminders working.

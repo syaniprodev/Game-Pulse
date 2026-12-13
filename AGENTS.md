@@ -44,7 +44,7 @@ Do not copy unrelated Akasha Terminal modules such as CPU/GPU monitor, battery m
 - Coroutines for asynchronous work.
 - WorkManager for deferrable sync; AlarmManager for user-visible timer reminders where exact scheduling is permitted.
 - Offline-first. The app must retain locally stored timers and operate without third-party APIs.
-- Avoid unnecessary dependencies. Follow YAGNI.
+- Avoid unnecessary dependencies.
 
 The starter currently targets compileSdk 37, targetSdk 36, minSdk 26, AGP 9.5.0, Gradle 9.6.0, Kotlin/Compose compiler plugin 2.4.10, and Compose BOM 2026.12.00. Verify installed JDK/SDK and current compatibility before changing the baseline.
 
@@ -103,6 +103,7 @@ Track Home Village and Builder Base separately.
 - Keep commits small and single-purpose. Never commit secrets, keystores, `local.properties`, or build output (see `.gitignore`).
 - If verification fails or the task is incomplete, do not present the commit as a success; report the exact failure instead.
 - Never amend history or force-push unless the user explicitly asks.
+- Prefer GitHub Actions for any progress that can run there: builds, tests, lint, APK artifacts, and scheduled checks. Add or update workflows under `.github/workflows/` instead of relying on manual local runs.
 
 ## Current starter status
 The initial Compose shell is a UI prototype with clearly labeled demo values. It is not yet connected to live game APIs, Room, OCR, the CoC export parser, or notification scheduling. Appearance and accent preferences already persist through DataStore. Implement the rest in the roadmap order.

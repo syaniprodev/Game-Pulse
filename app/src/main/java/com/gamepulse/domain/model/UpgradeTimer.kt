@@ -16,6 +16,15 @@ enum class UpgradeCategory {
     OTHER
 }
 
+fun UpgradeCategory.requiredVillage(): VillageType? = when (this) {
+    UpgradeCategory.BUILDER,
+    UpgradeCategory.LABORATORY,
+    UpgradeCategory.PET_HOUSE -> VillageType.HOME_VILLAGE
+    UpgradeCategory.MASTER_BUILDER,
+    UpgradeCategory.STAR_LABORATORY -> VillageType.BUILDER_BASE
+    UpgradeCategory.OTHER -> null
+}
+
 enum class TimerConfidence {
     HIGH,
     MEDIUM,
@@ -43,5 +52,9 @@ data class UpgradeTimer(
         require(sourceId.isNotBlank()) { "sourceId must not be blank" }
         require(levelBefore == null || levelBefore >= 0) { "levelBefore must not be negative" }
         require(levelTarget == null || levelTarget >= 0) { "levelTarget must not be negative" }
+        val requiredVillage = category.requiredVillage()
+        require(requiredVillage == null || villageType == requiredVillage) {
+            "$category belongs to $requiredVillage"
+        }
     }
 }

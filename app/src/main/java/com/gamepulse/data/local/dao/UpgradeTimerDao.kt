@@ -28,14 +28,26 @@ abstract class UpgradeTimerDao {
     @Insert
     abstract suspend fun insert(entity: UpgradeTimerEntity): Long
 
+    @Insert
+    abstract suspend fun insertAll(entities: List<UpgradeTimerEntity>)
+
     @Update
     abstract suspend fun update(entity: UpgradeTimerEntity)
+
+    @Query("DELETE FROM upgrade_timers WHERE sourceId = :sourceId")
+    abstract suspend fun deleteBySource(sourceId: String)
 
     @Query("UPDATE upgrade_timers SET finishAt = :finishAt, updatedAt = :updatedAt WHERE id = :id")
     abstract suspend fun updateFinishAt(id: Long, finishAt: Long, updatedAt: Long)
 
     @Query("DELETE FROM upgrade_timers WHERE id = :id")
     abstract suspend fun deleteById(id: Long)
+
+    @Transaction
+    open suspend fun replaceBySource(sourceId: String, entities: List<UpgradeTimerEntity>) {
+        deleteBySource(sourceId)
+        if (entities.isNotEmpty()) insertAll(entities)
+    }
 
     @Transaction
     open suspend fun save(entity: UpgradeTimerEntity): Long {

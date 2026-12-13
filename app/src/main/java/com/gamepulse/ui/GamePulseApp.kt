@@ -1,5 +1,14 @@
 package com.gamepulse.ui
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -31,6 +40,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,8 +75,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.gamepulse.core.notification.ReminderScheduler
 import com.gamepulse.core.time.Clock
-import com.gamepulse.core.time.SystemClock
 import com.gamepulse.core.time.formatDuration
 import com.gamepulse.core.validation.ManualEntryError
 import com.gamepulse.core.validation.ManualEntryResult
@@ -73,20 +87,35 @@ import com.gamepulse.core.validation.ManualEntryValidator
 import com.gamepulse.data.GAME_NAMES
 import com.gamepulse.data.SavedSettings
 import com.gamepulse.data.SettingsRepository
+import com.gamepulse.data.importer.COC_EXPORT_SOURCE_ID
+import com.gamepulse.data.importer.CocDataCatalog
+import com.gamepulse.data.importer.CocExportParser
+import com.gamepulse.data.importer.CocExportPreview
+import com.gamepulse.data.importer.CocImportError
+import com.gamepulse.data.importer.CocParseResult
+import com.gamepulse.data.importer.incompatibleCategory
+import com.gamepulse.data.importer.suggestedVillage
+import com.gamepulse.data.importer.toUpgradeTimers
 import com.gamepulse.data.local.GamePulseDatabaseProvider
 import com.gamepulse.data.repository.RoomResourceRepository
 import com.gamepulse.data.repository.RoomUpgradeTimerRepository
 import com.gamepulse.domain.model.Game
 import com.gamepulse.domain.model.GameMechanics
+import com.gamepulse.domain.model.ProviderAvailability
+import com.gamepulse.domain.model.ProviderClassification
+import com.gamepulse.domain.model.ProviderStatus
+import com.gamepulse.domain.model.ProviderStatusCatalog
 import com.gamepulse.domain.model.ResourceConfig
 import com.gamepulse.domain.model.ResourceSnapshot
 import com.gamepulse.domain.model.ResourceType
-import com.gamepulse.domain.model.SyncStatus
 import com.gamepulse.domain.model.TimerConfidence
 import com.gamepulse.domain.model.UpgradeCategory
 import com.gamepulse.domain.model.UpgradeTimer
 import com.gamepulse.domain.model.VillageType
+import com.gamepulse.domain.model.requiredVillage
 import com.gamepulse.domain.regeneration.RegenerationCalculator
+import com.gamepulse.domain.reminder.ReminderPlanner
+import com.gamepulse.domain.sync.SourceFreshness
 import com.gamepulse.domain.timer.UpgradeTimerEngine
 import com.gamepulse.domain.timer.UpgradeTimerState
 import com.gamepulse.ui.theme.gamePulseColorScheme
@@ -94,8 +123,11 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class AppTab(val label: String, val glyph: String) {
     HOME("Home", "⌂"),
@@ -129,12 +161,25 @@ fun GamePulseApp() {
     val repository = remember(context) { SettingsRepository(context) }
     val database = remember(context) { GamePulseDatabaseProvider.get(context) }
     val resourceRepository = remember(database) { RoomResourceRepository(database.resourceSnapshotDao()) }
+    val manualProvider = remember(resourceRepository) { ManualResourceProvider(resourceRepository) }
     val timerRepository = remember(database) { RoomUpgradeTimerRepository(database.upgradeTimerDao()) }
     val snapshotsFlow = remember(resourceRepository) { resourceRepository.observeAll() }
     val timersFlow = remember(timerRepository) { timerRepository.observeAll() }
     val snapshots by snapshotsFlow.collectAsState(initial = emptyList())
     val upgradeTimers by timersFlow.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    val reminderScheduler = remember(context) { ReminderScheduler(context) }
+    LaunchedEffect(reminderScheduler, snapshotsFlow, timersFlow) {
+        combine(snapshotsFlow, timersFlow) { resourceSnapshots, upgradeTimersList ->
+            resourceSnapshots to upgradeTimersList
+        }.collect { (resourceSnapshots, upgradeTimersList) ->
+            withContext(Dispatchers.IO) {
+                reminderScheduler.reschedule(
+                    ReminderPlanner.plan(resourceSnapshots, upgradeTimersList, Instant.now())
+                )
+            }
+        }
+    }
     val saved by repository.settings.collectAsState(initial = SavedSettings())
     var selectedTabName by rememberSaveable { mutableStateOf(AppTab.HOME.name) }
     val glassMode = GlassMode.entries.find { it.name == saved.glassMode } ?: GlassMode.BALANCE
@@ -190,19 +235,13 @@ fun GamePulseApp() {
                             title = "Genshin Impact",
                             subtitle = "Original Resin",
                             rate = "+1 Resin setiap 8 menit",
+                            providers = ProviderStatusCatalog.forGame(Game.GENSHIN),
                             accent = accentMap.getValue("Genshin"),
                             glassMode = glassMode,
                             textColor = textColor,
                             subColor = subColor,
                             onSaveValue = { value ->
-                                resourceRepository.save(
-                                    GameMechanics.GenshinResin.snapshot(
-                                        currentValue = value,
-                                        observedAt = SystemClock.now(),
-                                        sourceId = "manual",
-                                        syncStatus = SyncStatus.MANUAL
-                                    )
-                                )
+                                manualProvider.save(GameMechanics.GenshinResin, value)
                             }
                         )
                         AppTab.WUWA -> ResourceDetailScreen(
@@ -214,19 +253,13 @@ fun GamePulseApp() {
                             subtitle = "Waveplate",
                             rate = "+1 Waveplate setiap 6 menit",
                             extra = "Waveplate Crystal dipantau terpisah setelah data storage tersedia.",
+                            providers = ProviderStatusCatalog.forGame(Game.WUTHERING_WAVES),
                             accent = accentMap.getValue("WuWa"),
                             glassMode = glassMode,
                             textColor = textColor,
                             subColor = subColor,
                             onSaveValue = { value ->
-                                resourceRepository.save(
-                                    GameMechanics.WuwaWaveplate.snapshot(
-                                        currentValue = value,
-                                        observedAt = SystemClock.now(),
-                                        sourceId = "manual",
-                                        syncStatus = SyncStatus.MANUAL
-                                    )
-                                )
+                                manualProvider.save(GameMechanics.WuwaWaveplate, value)
                             }
                         )
                         AppTab.CLASH -> ClashScreen(
@@ -235,6 +268,10 @@ fun GamePulseApp() {
                             timers = upgradeTimers,
                             onSaveTimer = { timerRepository.save(it) },
                             onDeleteTimer = { timerRepository.delete(it) },
+                            onReplaceImported = { timers -> timerRepository.replaceBySource(COC_EXPORT_SOURCE_ID, timers) },
+                            onCorrectTimer = { id, finishAt, updatedAt ->
+                                timerRepository.updateFinishAt(id, finishAt, updatedAt)
+                            },
                             accent = accentMap.getValue("Clash"),
                             glassMode = glassMode,
                             textColor = textColor,
@@ -498,6 +535,7 @@ private fun ResourceDetailScreen(
     title: String,
     subtitle: String,
     rate: String,
+    providers: List<ProviderStatus>,
     accent: GameAccent,
     glassMode: GlassMode,
     textColor: Color,
@@ -507,6 +545,7 @@ private fun ResourceDetailScreen(
 ) {
     val now = rememberNowTicker()
     val state = snapshot?.let { RegenerationCalculator(Clock { now }).stateAt(it, now) }
+    val effectiveStatus = snapshot?.let { SourceFreshness.effectiveStatus(it, now) }
     val scope = rememberCoroutineScope()
     var valueText by rememberSaveable(config.game.name, config.resourceType.name) { mutableStateOf("") }
     var inputError by remember { mutableStateOf<ManualEntryError?>(null) }
@@ -526,7 +565,7 @@ private fun ResourceDetailScreen(
                     if (snapshot == null) {
                         StatusBadge("BELUM ADA DATA", subColor)
                     } else {
-                        StatusBadge(snapshot.syncStatus.name, accent.primary)
+                        StatusBadge(effectiveStatus?.name ?: snapshot.syncStatus.name, accent.primary)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -553,7 +592,7 @@ private fun ResourceDetailScreen(
                 if (snapshot != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Sumber: ${snapshot.sourceId} · diamati ${formatTimestamp(snapshot.observedAt)}",
+                        "Sumber: ${snapshot.sourceId} · diamati ${formatTimestamp(snapshot.observedAt)} · umur data ${formatDuration(SourceFreshness.age(snapshot, now).seconds)}",
                         color = subColor,
                         fontSize = 10.sp
                     )
@@ -573,6 +612,29 @@ private fun ResourceDetailScreen(
                 if (extra.isNotBlank()) {
                     Spacer(Modifier.height(12.dp))
                     Text(extra, color = subColor, fontSize = 11.sp)
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("Status provider", color = textColor, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                providers.forEach { provider ->
+                    Spacer(Modifier.height(7.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            provider.displayName,
+                            color = textColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        StatusBadge(
+                            provider.availability.toLabel(),
+                            if (provider.availability == ProviderAvailability.AVAILABLE) accent.primary else subColor
+                        )
+                    }
+                    Text(
+                        "${provider.classification.toLabel()} · ${provider.detail}",
+                        color = subColor,
+                        fontSize = 10.sp
+                    )
                 }
             }
         }
@@ -636,7 +698,7 @@ private fun ResourceDetailScreen(
                 Text("Notification thresholds", color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text("80% · 90% · 100%", color = subColor, fontSize = 12.sp)
                 Text(
-                    "Customization and Android notification scheduling will be implemented in a later phase.",
+                    "Pengingat dijadwalkan dari data tersimpan. Atur izin notifikasi dan alarm presisi di Settings.",
                     color = subColor,
                     fontSize = 10.sp
                 )
@@ -652,6 +714,8 @@ private fun ClashScreen(
     timers: List<UpgradeTimer>,
     onSaveTimer: suspend (UpgradeTimer) -> Result<Long>,
     onDeleteTimer: suspend (Long) -> Result<Unit>,
+    onReplaceImported: suspend (List<UpgradeTimer>) -> Result<Unit>,
+    onCorrectTimer: suspend (Long, Instant, Instant) -> Result<Unit>,
     accent: GameAccent,
     glassMode: GlassMode,
     textColor: Color,
@@ -672,8 +736,20 @@ private fun ClashScreen(
     var minutesText by rememberSaveable(village) { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var formMessage by remember { mutableStateOf<String?>(null) }
+    var correctingTimer by remember { mutableStateOf<UpgradeTimer?>(null) }
     val scope = rememberCoroutineScope()
     val villageTimers = timers.filter { it.villageType == villageType }.sortedBy { it.finishAt }
+
+    correctingTimer?.let { timer ->
+        TimerCorrectionDialog(
+            timer = timer,
+            onDismiss = { correctingTimer = null },
+            onSave = { minutes ->
+                val now = Instant.now()
+                onCorrectTimer(timer.id, now.plusSeconds(minutes * 60L), now)
+            }
+        )
+    }
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item {
@@ -729,6 +805,7 @@ private fun ClashScreen(
                 glassMode = glassMode,
                 textColor = textColor,
                 subColor = subColor,
+                onCorrect = { correctingTimer = timer },
                 onDelete = {
                     scope.launch {
                         val result = onDeleteTimer(timer.id)
@@ -855,16 +932,13 @@ private fun ClashScreen(
             }
         }
         item {
-            GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
-                Text("Data import", color = textColor, fontWeight = FontWeight.Bold)
-                Text(
-                    "Village export importer and parser are not connected yet. Import flow will be built after the timer engine.",
-                    color = subColor,
-                    fontSize = 11.sp
-                )
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = {}, enabled = false) { Text("Import village data · planned") }
-            }
+            CocImportCard(
+                accent = accent,
+                glassMode = glassMode,
+                textColor = textColor,
+                subColor = subColor,
+                onApply = onReplaceImported
+            )
         }
     }
 }
@@ -877,6 +951,7 @@ private fun UpgradeTimerCard(
     glassMode: GlassMode,
     textColor: Color,
     subColor: Color,
+    onCorrect: () -> Unit,
     onDelete: () -> Unit
 ) {
     val remaining = when (state) {
@@ -910,9 +985,308 @@ private fun UpgradeTimerCard(
                 fontSize = 9.sp,
                 modifier = Modifier.weight(1f)
             )
+            TextButton(onClick = onCorrect) { Text("Koreksi") }
             TextButton(onClick = onDelete) { Text("Hapus") }
         }
     }
+}
+
+@Composable
+private fun CocImportCard(
+    accent: GameAccent,
+    glassMode: GlassMode,
+    textColor: Color,
+    subColor: Color,
+    onApply: suspend (List<UpgradeTimer>) -> Result<Unit>
+) {
+    val parser = remember { CocExportParser() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var json by remember { mutableStateOf("") }
+    var preview by remember { mutableStateOf<CocExportPreview?>(null) }
+    var sectionVillages by remember { mutableStateOf<Map<String, VillageType>>(emptyMap()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var applying by remember { mutableStateOf(false) }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching { readExportText(context, uri) }.getOrNull()
+                }
+                if (text == null) {
+                    error = "Gagal membaca file export."
+                } else {
+                    json = text
+                    preview = null
+                    sectionVillages = emptyMap()
+                    error = null
+                    status = null
+                }
+            }
+        }
+    }
+
+    GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
+        Text("Data import", color = textColor, fontWeight = FontWeight.Bold)
+        Text(
+            "Tempel JSON export dari Settings -> More Settings -> Data Export. Pilih desa untuk setiap bagian yang punya timer. Re-import mengganti timer hasil import, bukan timer manual.",
+            color = subColor,
+            fontSize = 11.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = json,
+            onValueChange = {
+                json = it
+                preview = null
+                sectionVillages = emptyMap()
+                error = null
+                status = null
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("JSON export") },
+            minLines = 4,
+            maxLines = 8
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Parser v${CocExportParser.PARSER_VERSION} · struktur diverifikasi sebelum disimpan",
+                color = subColor,
+                fontSize = 10.sp,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Text("Pilih file") }
+            TextButton(
+                onClick = {
+                    when (val result = parser.parse(json)) {
+                        is CocParseResult.Failure -> {
+                            preview = null
+                            error = result.error.toMessage()
+                            status = null
+                        }
+                        is CocParseResult.Success -> {
+                            preview = result.preview
+                            sectionVillages = result.preview.sections
+                                .mapNotNull { section ->
+                                    section.suggestedVillage()?.let { section.key to it }
+                                }
+                                .toMap()
+                            error = null
+                            status = null
+                        }
+                    }
+                },
+                enabled = json.isNotBlank()
+            ) { Text("Preview") }
+        }
+        preview?.let { current ->
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "${current.sections.sumOf { it.entries.size }} timer aktif · ${current.ignoredEntries} entri tanpa timer",
+                color = textColor,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                current.exportedAt?.let { "Export: ${formatTimestamp(it)} · timer dihitung dari timestamp export" }
+                    ?: "Timestamp export tidak ada; timer dihitung dari waktu import.",
+                color = subColor,
+                fontSize = 10.sp
+            )
+            if (current.unknownEntryKeys.isNotEmpty()) {
+                Text(
+                    "Field tambahan diabaikan: ${current.unknownEntryKeys.joinToString()}",
+                    color = subColor,
+                    fontSize = 10.sp
+                )
+            }
+            if (current.sections.isEmpty()) {
+                Text(
+                    "Tidak ada timer aktif. Import akan menghapus timer hasil import sebelumnya.",
+                    color = subColor,
+                    fontSize = 10.sp
+                )
+            }
+            current.sections.forEach { section ->
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White.copy(alpha = 0.045f))
+                        .padding(10.dp)
+                ) {
+                    Text(section.key, color = textColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${section.entries.size} timer", color = subColor, fontSize = 10.sp)
+                    Text(
+                        section.entries.take(3).joinToString { entry ->
+                            CocDataCatalog.item(entry.dataId)?.name ?: "Data #${entry.dataId}"
+                        } + if (section.entries.size > 3) " +${section.entries.size - 3}" else "",
+                        color = subColor,
+                        fontSize = 10.sp
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        VillageType.entries.forEach { option ->
+                            val active = sectionVillages[section.key] == option
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .clip(CircleShape)
+                                    .background(if (active) accent.primary.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.045f))
+                                    .border(1.dp, if (active) accent.primary.copy(alpha = 0.60f) else Color.White.copy(alpha = 0.10f), CircleShape)
+                                    .clickable {
+                                        sectionVillages = sectionVillages + (section.key to option)
+                                        error = null
+                                    }
+                                    .padding(vertical = 9.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    option.toVillageLabel(),
+                                    color = textColor,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    val missingVillage = current.sections.any { sectionVillages[it.key] == null }
+                    val incompatible = current.sections.firstNotNullOfOrNull { section ->
+                        val village = sectionVillages[section.key] ?: return@firstNotNullOfOrNull null
+                        section.incompatibleCategory(village)?.let { section to it }
+                    }
+                    if (missingVillage) {
+                        error = "Pilih Home Village atau Builder Base untuk setiap bagian timer."
+                    } else if (incompatible != null) {
+                        val (section, category) = incompatible
+                        error = "Bagian ${section.key}: ${category.toLabel()} hanya ada di ${category.requiredVillage()?.toVillageLabel()}."
+                    } else {
+                        try {
+                            val now = Instant.now()
+                            val timers = current.sections.flatMap { section ->
+                                section.toUpgradeTimers(
+                                    villageType = sectionVillages.getValue(section.key),
+                                    importedAt = now,
+                                    exportedAt = current.exportedAt
+                                )
+                            }
+                            applying = true
+                            scope.launch {
+                                onApply(timers).fold(
+                                    onSuccess = {
+                                        status = if (timers.isEmpty()) {
+                                            "Tidak ada timer aktif. Timer hasil import lama dihapus."
+                                        } else {
+                                            "${timers.size} timer Clash diimport."
+                                        }
+                                        json = ""
+                                        preview = null
+                                        sectionVillages = emptyMap()
+                                        error = null
+                                    },
+                                    onFailure = { error = it.message ?: "Gagal menyimpan hasil import." }
+                                )
+                                applying = false
+                            }
+                        } catch (e: RuntimeException) {
+                            applying = false
+                            error = e.message ?: "Data timer tidak valid."
+                        }
+                    }
+                },
+                enabled = !applying
+            ) { Text(if (applying) "Menyimpan..." else "Terapkan import") }
+        }
+        error?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+        }
+        status?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, color = subColor, fontSize = 11.sp)
+        }
+    }
+}
+
+private fun readExportText(context: Context, uri: Uri): String {
+    val stream = checkNotNull(context.contentResolver.openInputStream(uri)) { "File tidak bisa dibuka." }
+    return stream.bufferedReader().use { reader ->
+        val out = StringBuilder()
+        val buffer = CharArray(8192)
+        while (out.length <= CocExportParser.DEFAULT_MAX_CHARS) {
+            val read = reader.read(buffer)
+            if (read < 0) break
+            out.append(buffer, 0, read)
+        }
+        out.toString()
+    }
+}
+
+@Composable
+private fun TimerCorrectionDialog(
+    timer: UpgradeTimer,
+    onDismiss: () -> Unit,
+    onSave: suspend (Int) -> Result<Unit>
+) {
+    val scope = rememberCoroutineScope()
+    var minutesText by rememberSaveable(timer.id) { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Koreksi timer") },
+        text = {
+            Column {
+                Text(timer.itemName, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = minutesText,
+                    onValueChange = {
+                        minutesText = it.filter(Char::isDigit).take(5)
+                        error = null
+                    },
+                    label = { Text("Sisa waktu (menit)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                error?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    when (val parsed = ManualEntryValidator.timerMinutes(minutesText)) {
+                        is ManualEntryResult.Invalid -> error = parsed.error.toMessage()
+                        is ManualEntryResult.Valid -> {
+                            saving = true
+                            scope.launch {
+                                onSave(parsed.value).fold(
+                                    onSuccess = { onDismiss() },
+                                    onFailure = { error = it.message ?: "Gagal mengoreksi timer." }
+                                )
+                                saving = false
+                            }
+                        }
+                    }
+                },
+                enabled = !saving
+            ) { Text(if (saving) "Menyimpan..." else "Simpan") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !saving) { Text("Batal") }
+        }
+    )
 }
 
 @Composable
@@ -932,6 +1306,21 @@ private val timestampFormatter: DateTimeFormatter =
 
 private fun formatTimestamp(instant: Instant): String = timestampFormatter.format(instant)
 
+private fun VillageType.toVillageLabel(): String = when (this) {
+    VillageType.HOME_VILLAGE -> "Home Village"
+    VillageType.BUILDER_BASE -> "Builder Base"
+}
+
+private fun CocImportError.toMessage(): String = when (this) {
+    CocImportError.InvalidJson -> "JSON tidak valid. Tempel seluruh isi export."
+    CocImportError.EmptyDocument -> "Tempel data export terlebih dahulu."
+    CocImportError.NoEntries -> "Tidak ada entri data/lvl/cnt/timer yang dikenali."
+    CocImportError.TooManyEntries -> "Export terlalu besar untuk diproses."
+    CocImportError.TooLarge -> "File export melebihi batas ukuran parser."
+    CocImportError.TooDeep -> "Struktur export terlalu dalam."
+    is CocImportError.InvalidEntry -> "Entri $path · field $field: $reason."
+}
+
 private fun ManualEntryError.toMessage(): String = when (this) {
     ManualEntryError.Blank -> "Isi nilai terlebih dahulu."
     ManualEntryError.NotANumber -> "Masukkan angka bulat."
@@ -945,6 +1334,21 @@ private fun UpgradeCategory.toLabel(): String = when (this) {
     UpgradeCategory.MASTER_BUILDER -> "Master Builder"
     UpgradeCategory.STAR_LABORATORY -> "Star Laboratory"
     UpgradeCategory.OTHER -> "Other"
+}
+
+private fun ProviderClassification.toLabel(): String = when (this) {
+    ProviderClassification.MANUAL -> "Manual"
+    ProviderClassification.OFFICIAL -> "Official"
+    ProviderClassification.COMMUNITY -> "Community"
+    ProviderClassification.UNOFFICIAL -> "Unofficial"
+    ProviderClassification.EXPERIMENTAL -> "Experimental"
+    ProviderClassification.UNAVAILABLE -> "Unavailable"
+}
+
+private fun ProviderAvailability.toLabel(): String = when (this) {
+    ProviderAvailability.AVAILABLE -> "TERSEDIA"
+    ProviderAvailability.CREDENTIALS_REQUIRED -> "BUTUH KREDENSIAL"
+    ProviderAvailability.UNAVAILABLE -> "TIDAK TERSEDIA"
 }
 
 @Composable
@@ -1028,6 +1432,9 @@ private fun SettingsScreen(
             }
         }
         item {
+            NotificationSettingsCard(glassMode, textColor, subColor)
+        }
+        item {
             Column {
                 Text("Game accent colors", color = textColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text("Adaptive per game. Kamu bisa mengganti warna primer dan sekunder.", color = subColor, fontSize = 11.sp)
@@ -1044,6 +1451,99 @@ private fun SettingsScreen(
         }
         item { Text("Preferences are saved automatically.", color = subColor, fontSize = 9.sp) }
     }
+}
+
+@Composable
+private fun NotificationSettingsCard(
+    glassMode: GlassMode,
+    textColor: Color,
+    subColor: Color
+) {
+    val context = LocalContext.current
+    val activity = context as? ComponentActivity
+    val scheduler = remember(context) { ReminderScheduler(context) }
+    var notificationsEnabled by remember {
+        mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
+    }
+    var exactAllowed by remember { mutableStateOf(scheduler.canScheduleExactAlarms()) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+    DisposableEffect(activity) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+                exactAllowed = scheduler.canScheduleExactAlarms()
+            }
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose { activity?.lifecycle?.removeObserver(observer) }
+    }
+    GlassCard(
+        glassMode,
+        GameAccent(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary),
+        Modifier.fillMaxWidth()
+    ) {
+        Text("Notifications", color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(
+            "Pengingat resource 80% · 90% · 100% dan upgrade selesai.",
+            color = subColor,
+            fontSize = 11.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (notificationsEnabled) "Izin notifikasi aktif." else "Izin notifikasi belum diberikan.",
+            color = textColor,
+            fontSize = 12.sp
+        )
+        if (!notificationsEnabled) {
+            TextButton(onClick = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    context.startSettings(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    )
+                }
+            }) {
+                Text(
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        "Izinkan notifikasi"
+                    } else {
+                        "Buka pengaturan notifikasi"
+                    }
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            if (exactAllowed) {
+                "Alarm presisi tersedia."
+            } else {
+                "Alarm presisi tidak diizinkan. Pengingat memakai jadwal inexact dan bisa tertunda."
+            },
+            color = subColor,
+            fontSize = 11.sp
+        )
+        if (!exactAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            TextButton(onClick = {
+                context.startSettings(
+                    Intent(
+                        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        Uri.parse("package:${context.packageName}")
+                    )
+                )
+            }) { Text("Izinkan alarm presisi") }
+        }
+    }
+}
+
+private fun Context.startSettings(intent: Intent) {
+    if (this !is ComponentActivity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    startActivity(intent)
 }
 
 @Composable

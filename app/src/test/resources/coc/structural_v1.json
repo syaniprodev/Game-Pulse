@@ -1,0 +1,17 @@
+{
+  "timestamp": 1797120000,
+  "homeVillage": {
+    "buildings": [
+      { "data": 1000001, "lvl": 5, "cnt": 1, "timer": 3600 },
+      { "data": 1000002, "lvl": 3, "cnt": 1 }
+    ],
+    "pets": [
+      { "data": 73000000, "lvl": 1, "timer": 1800 }
+    ]
+  },
+  "builderBase": {
+    "buildings": [
+      { "data": 1000034, "lvl": 2, "timer": 900 }
+    ]
+  }
+}
