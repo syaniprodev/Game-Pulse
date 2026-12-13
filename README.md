@@ -32,7 +32,7 @@ A helper script is provided at `tools/bootstrap-wrapper.ps1` for Windows. It req
 - Gradle distribution: 9.6.0
 - Kotlin / Compose compiler plugin: 2.4.10
 - Compose BOM: 2026.12.00
-- compileSdk: 37
+- compileSdk: 37 (minor 1)
 - targetSdk: 36
 - minSdk: 26
 - Java compatibility: 17
