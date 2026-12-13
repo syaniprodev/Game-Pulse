@@ -5,7 +5,6 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.time.Instant
 import org.json.JSONTokener
-import kotlin.math.isFinite
 
 const val COC_EXPORT_SOURCE_ID = "coc-export"
 

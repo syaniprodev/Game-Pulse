@@ -97,6 +97,7 @@ import com.gamepulse.data.importer.incompatibleCategory
 import com.gamepulse.data.importer.suggestedVillage
 import com.gamepulse.data.importer.toUpgradeTimers
 import com.gamepulse.data.local.GamePulseDatabaseProvider
+import com.gamepulse.data.provider.ManualResourceProvider
 import com.gamepulse.data.repository.RoomResourceRepository
 import com.gamepulse.data.repository.RoomUpgradeTimerRepository
 import com.gamepulse.domain.model.Game
