@@ -86,7 +86,8 @@ class DozeAlarmDeliveryTest {
 
     private fun enterDoze() {
         shell("dumpsys battery unplug")
-        shell("dumpsys deviceidle force-idle")
+        val enabled = shell("dumpsys deviceidle enable deep")
+        val forced = shell("dumpsys deviceidle force-idle")
         val deadline = System.currentTimeMillis() + 30_000
         var status = ""
         while (System.currentTimeMillis() < deadline) {
@@ -94,7 +95,7 @@ class DozeAlarmDeliveryTest {
             if (IDLE_STATE.containsMatchIn(status)) return
             Thread.sleep(500)
         }
-        fail("Device did not enter Doze:\n$status")
+        fail("Device did not enter Doze (enable: $enabled, force: $forced):\n$status")
     }
 
     private fun exitDoze() {
