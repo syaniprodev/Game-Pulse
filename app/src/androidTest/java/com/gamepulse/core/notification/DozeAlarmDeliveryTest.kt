@@ -102,6 +102,7 @@ class DozeAlarmDeliveryTest {
 
     private fun enterDoze() {
         shell("dumpsys battery unplug")
+        shell("settings put global device_idle_constants $DOZE_CONSTANTS")
         val enabled = shell("dumpsys deviceidle enable deep")
         val forced = shell("dumpsys deviceidle force-idle")
         val deadline = System.currentTimeMillis() + 30_000
@@ -116,6 +117,7 @@ class DozeAlarmDeliveryTest {
 
     private fun exitDoze() {
         shell("dumpsys deviceidle unforce")
+        shell("settings delete global device_idle_constants")
         shell("dumpsys battery reset")
     }
 
@@ -156,6 +158,10 @@ class DozeAlarmDeliveryTest {
 
     companion object {
         private const val REQUEST_CODE = 987_654
+        private const val DOZE_CONSTANTS =
+            "inactive_to=10000,sensing_to=0,locating_to=0,idle_after_inactive_to=0," +
+                "idle_pending_to=5000,max_idle_pending_to=5000,idle_to=10000,max_idle_to=20000," +
+                "min_time_to_alarm=5000"
         private val IDLE_STATE = Regex("mState=IDLE\\b|State: IDLE\\b")
     }
 }
