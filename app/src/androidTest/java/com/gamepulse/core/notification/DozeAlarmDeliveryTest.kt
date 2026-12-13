@@ -1,10 +1,13 @@
 package com.gamepulse.core.notification
 
+import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -16,6 +19,7 @@ import com.gamepulse.domain.reminder.ReminderKind
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -59,6 +63,16 @@ class DozeAlarmDeliveryTest {
 
     @Test
     fun timerReminderIsDeliveredWhileDeviceIsIdle() = runBlocking {
+        assertTrue(
+            "Exact alarms unavailable: ${shell("appops get ${context.packageName} SCHEDULE_EXACT_ALARM")}",
+            scheduler.canScheduleExactAlarms()
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            assertEquals(
+                PackageManager.PERMISSION_GRANTED,
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+            )
+        }
         val dao = GamePulseDatabaseProvider.get(context).upgradeTimerDao()
         timerId = dao.save(timer(finishAt = System.currentTimeMillis() - 60_000))
         scheduler.reschedule(
@@ -78,10 +92,12 @@ class DozeAlarmDeliveryTest {
 
         enterDoze()
 
-        assertTrue(
-            "Reminder was not posted while the device was idle",
-            waitForNotification(REQUEST_CODE, timeoutMs = 90_000)
-        )
+        if (!waitForNotification(REQUEST_CODE, timeoutMs = 90_000)) {
+            val alarms = shell("dumpsys alarm").lines()
+                .filter { it.contains(context.packageName) }
+                .joinToString("\n")
+            fail("Reminder was not posted while the device was idle. Alarms:\n$alarms")
+        }
     }
 
     private fun enterDoze() {
