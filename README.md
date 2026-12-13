@@ -14,6 +14,7 @@ Android-native game resource and upgrade monitor. This repository is a **starter
 - Manual input flows with validation for Resin, Waveplate, and Clash timers.
 - User-triggered HoYoLAB sync for Genshin Resin. The session cookie is stored encrypted with a device-bound Android Keystore key.
 - User-triggered Kuro launcher sync for WuWa Waveplate. The launcher `oauthCode` is stored encrypted with the same kind of device-bound key.
+- Optional screenshot import for Genshin Resin and WuWa Waveplate: on-device OCR of a user-selected image, with candidate selection and confirmation before saving.
 - In-app JSON backup/restore of local data through the system file picker.
 - Selective UI reference notes and the original user-supplied `aw.html` in `design-reference/`.
 - Kilo Code instructions and staged roadmap.
@@ -23,6 +24,7 @@ Android-native game resource and upgrade monitor. This repository is a **starter
 - Manual values saved from the Genshin, WuWa, and Clash screens persist locally in Room.
 - HoYoLAB sync is implemented but unofficial: it uses the private daily-note endpoint with the user's own cookie, the DS signature profile is unconfirmed, and there is no background sync. See `docs/HOYOLAB_SYNC.md`.
 - WuWa launcher sync is implemented but unofficial: it uses the undocumented PC launcher widget endpoint with a user-supplied `oauthCode`, UID, and region. Kuro does not document the API. See `docs/WUWA_SYNC.md`.
+- Screenshot OCR is experimental: it uses the bundled ML Kit Latin model on-device and a conservative parser that requires a visible resource label. The image is never uploaded or saved, and nothing is stored until the user confirms a candidate. Exact in-game layouts are unverified. See `docs/SCREENSHOT_IMPORT.md`.
 - Clash export import is experimental: it validates confirmed entry fields, maps `data` IDs through a community-derived catalog, and uses the export timestamp for finish times. A real sanitized export fixture is still missing, so the schema is not officially verified.
 - Clash of Clans: no OCR or live game API integration; timers come only from the in-game export snapshot and manual entry.
 - Notification reminders are scheduled from locally stored timestamps with AlarmManager. Exact timing depends on the exact-alarm permission; without it alarms fall back to inexact delivery and may be delayed by Doze or OEM battery management.
@@ -38,6 +40,8 @@ Implement the remaining phases in `PLAN.md`.
 | `INTERNET` | HoYoLAB and Kuro launcher sync (user-triggered). Everything else works offline. |
 
 No game account passwords are collected or stored. A HoYoLAB session cookie can be saved only by the user, is encrypted with a device-bound Android Keystore key, and is excluded from backups.
+
+Screenshot import uses the system photo picker, so it needs no storage permission. OCR runs on-device; only the integer value the user confirms is saved.
 
 ## Backup and restore
 Settings → Backup & restore writes a versioned JSON file of the Room data and appearance preferences through the Storage Access Framework, and restores one after confirmation. Restore merges by natural key: snapshots match on game/resource type, timers on village/category/item, and appearance settings are replaced. A malformed or oversized file is rejected before anything is written.

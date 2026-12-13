@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.gamepulse.core.time.formatDuration
 import com.gamepulse.core.validation.ManualEntryResult
 import com.gamepulse.core.validation.ManualEntryValidator
+import com.gamepulse.data.ocr.OcrEngine
 import com.gamepulse.domain.model.ProviderAvailability
 import com.gamepulse.domain.model.ProviderStatus
 import com.gamepulse.domain.model.ResourceConfig
@@ -39,6 +40,7 @@ import com.gamepulse.ui.components.HoYoLabSyncCard
 import com.gamepulse.ui.components.HoYoLabSyncDependencies
 import com.gamepulse.ui.components.ResourceRing
 import com.gamepulse.ui.components.ScreenHeader
+import com.gamepulse.ui.components.ScreenshotImportCard
 import com.gamepulse.ui.components.StatusBadge
 import com.gamepulse.ui.components.WuwaSyncCard
 import com.gamepulse.ui.components.WuwaSyncDependencies
@@ -66,6 +68,8 @@ fun ResourceDetailScreen(
     extra: String = "",
     hoYoLab: HoYoLabSyncDependencies? = null,
     wuwa: WuwaSyncDependencies? = null,
+    ocrEngine: OcrEngine? = null,
+    onSaveScreenshotValue: suspend (Int) -> Result<Unit>,
     onSaveValue: suspend (Int) -> Result<Unit>
 ) {
     val now = rememberNowTicker()
@@ -196,6 +200,19 @@ fun ResourceDetailScreen(
                     glassMode = glassMode,
                     textColor = textColor,
                     subColor = subColor
+                )
+            }
+        }
+        ocrEngine?.let { engine ->
+            item {
+                ScreenshotImportCard(
+                    config = config,
+                    ocrEngine = engine,
+                    accent = accent,
+                    glassMode = glassMode,
+                    textColor = textColor,
+                    subColor = subColor,
+                    onSaveValue = onSaveScreenshotValue
                 )
             }
         }

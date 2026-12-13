@@ -5,6 +5,7 @@ import com.gamepulse.data.importer.CocImportError
 import com.gamepulse.data.remote.hoyolab.HoYoLabError
 import com.gamepulse.domain.model.ProviderAvailability
 import com.gamepulse.domain.model.ProviderClassification
+import com.gamepulse.domain.model.ResourceType
 import com.gamepulse.domain.model.UpgradeCategory
 import com.gamepulse.domain.model.VillageType
 import java.time.Instant
@@ -52,6 +53,12 @@ fun UpgradeCategory.toLabel(): String = when (this) {
     UpgradeCategory.MASTER_BUILDER -> "Master Builder"
     UpgradeCategory.STAR_LABORATORY -> "Star Laboratory"
     UpgradeCategory.OTHER -> "Other"
+}
+
+fun ResourceType.toLabel(): String = when (this) {
+    ResourceType.ORIGINAL_RESIN -> "Resin"
+    ResourceType.WAVEPLATE -> "Waveplate"
+    ResourceType.WAVEPLATE_CRYSTAL -> "Waveplate Crystal"
 }
 
 fun ProviderClassification.toLabel(): String = when (this) {

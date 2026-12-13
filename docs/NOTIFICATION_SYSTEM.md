@@ -29,7 +29,8 @@
 - `ReminderReceiver` re-derives the content from Room at delivery: a deleted or later-rescheduled timer, or a resource below its threshold, is dropped instead of shown with stale text. Timer titles distinguish builder, laboratory, pet house, Master Builder, and Star Laboratory.
 - Tapping a reminder opens the matching tab (Home / Genshin / WuWa / Clash).
 - `BootReceiver` re-plans on boot, time or timezone change, app update (`MY_PACKAGE_REPLACED`), and exact-alarm permission change.
-- Settings shows the app permission, blocked channels, and exact-alarm availability with a link to the system setting.
+- Settings shows the app permission, blocked channels, exact-alarm availability with a link to the system setting, and whether battery optimization restricts the app (with a link to the battery-optimization list).
+- `ReminderSchedulerTest` (androidTest) covers scheduling, diff replacement, cancellation, persisted state across instances, and delivery bookkeeping on the CI emulator. Doze, battery saver, reboot, and OEM restrictions use the manual checklist in `docs/BATTERY_TESTING.md`.
 - Exact alarms fall back to `setAndAllowWhileIdle`; a `SecurityException` at scheduling time also falls back instead of crashing.
 
 ## Known limitations
@@ -39,6 +40,7 @@
 - Thresholds are fixed at 80/90/100% and are not user-configurable.
 - If POST_NOTIFICATIONS is denied when an alarm fires, that reminder is lost and is not retried after the permission is granted.
 - Doze can defer even exact alarms; the app never claims second-exact delivery.
+- Battery/Doze/OEM behavior has automated alarm tests and a device checklist (`docs/BATTERY_TESTING.md`) but no physical-device pass yet.
 
 ## Do not
 - Keep the app awake just to count down.
