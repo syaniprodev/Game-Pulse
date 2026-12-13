@@ -89,9 +89,30 @@ Create packages only when implementation reaches the relevant phase; avoid empty
 
 ## Notification engine (Phase 4)
 
-- `domain/reminder` holds `PlannedReminder`, `ReminderText`, and the `RequestCodeAllocator` boundary. The planner derives resource threshold (80/90/100%) and upgrade completion reminders from absolute timestamps and carries the metadata needed to revalidate them at delivery (game, resource type, threshold, timer id).
-- `core/notification/ReminderRequestCodeStore` persists the key-to-code map in SharedPreferences. Sequential allocation replaces the earlier 32-bit hash shortcut, so two keys can never silently share a PendingIntent.
-- `core/notification/ReminderScheduler` applies a plan as a diff under a process-wide lock: unchanged alarms survive, changed or dropped alarms are cancelled (and their delivered notifications removed), new or changed ones are scheduled, and the persisted state is written last. Exact alarms are used when permitted; `setAndAllowWhileIdle` is the fallback, including on a `SecurityException`.
-- `ReminderReceiver` re-derives the reminder from Room at delivery, drops reminders that no longer apply, and posts to the `resource_alerts` / `upgrade_alerts` channels. Its activity PendingIntent opens the matching tab through `MainActivity.EXTRA_GAME`.
-- `BootReceiver` re-plans after boot, time or timezone change, app update, and exact-alarm permission change.
-- Android 13+ notification permission, per-channel blocks, and Android 12+ exact-alarm permission are surfaced in Settings; denial keeps inexact reminders working.
+- `domain/reminder/ReminderPlanner` derives resource threshold (80/90/100%) and upgrade completion reminders from absolute timestamps. Request codes come from a `RequestCodeAllocator`; `ReminderRequestCodeStore` allocates them sequentially and persists them in SharedPreferences, so re-planning replaces instead of duplicating alarms without 32-bit hash collisions.
+- `core/notification/ReminderScheduler` owns AlarmManager scheduling: exact alarms when the platform permits, `setAndAllowWhileIdle` inexact fallback otherwise. It applies each plan as a diff under a process lock (cancel changed/dropped, schedule new/changed), persists state after scheduling, migrates legacy alarms, and clears delivered notifications for dropped codes.
+- `ReminderReceiver` revalidates the reminder against Room at delivery (deleted or rescheduled timers, resources below threshold), posts to the `resource_alerts` / `upgrade_alerts` channels with a deep link to the matching tab, and drops a reminder when notification permission is missing. `BootReceiver` re-plans after boot, time change, timezone change, app update, or exact-alarm permission change from Room data.
+- Android 13+ notification permission and Android 12+ exact-alarm permission are surfaced in Settings; denial keeps inexact reminders working.
+
+## UI layer (Phase 1 split)
+
+`ui/GamePulseApp.kt` is now a thin root: it resolves the ViewModel, computes the theme
+and accent map, hosts the five-tab `AnimatedContent` shell and the floating navigation.
+
+- `ui/AppViewModel.kt` (`GamePulseViewModel`, `AndroidViewModel`) owns settings,
+  resource snapshots and upgrade timers as `StateFlow`s and exposes every persistence
+  action (manual value, timer save/delete/correct/import, backup/restore, accent and
+  appearance updates). Reminder re-planning moved from a composable `LaunchedEffect`
+  into the ViewModel so it survives configuration changes.
+- `ui/model/Appearance.kt` holds `ThemeMode`, `GlassMode`, `GameAccent` and defaults.
+- `ui/components/` has one reusable component per file (`GlassCard`, `ResourceRing`,
+  `MorphingPillNavigation`, `GameSegmentedControl`, `UpgradeTimerCard`,
+  `ResourceCard`, `StatusBadge`, `DemoBadge`, `SmallMetric`, `AmbientBackground`,
+  `AppHeader`, `ScreenHeader`, `AccentEditor`, `NotificationSettingsCard`,
+  `HoYoLabSyncCard`, `CocImportCard`, `TimerCorrectionDialog`).
+- `ui/screens/` holds `HomeScreen`, `ResourceDetailScreen`, `ClashScreen` and
+  `SettingsScreen`.
+- `ui/util/` holds `HexColor`, `Formatting`, `NowTicker`, `Motion` and `TouchTarget`.
+
+Composables stay free of repositories; the accessibility and visual audit is recorded
+in `docs/ACCESSIBILITY_AUDIT.md`.

@@ -36,3 +36,16 @@
 
 ## Truthfulness
 All demo values must display a DEMO or Preview marker. Tests must not use actual user credentials or live game account sessions.
+
+## Instrumentation (androidTest)
+
+- `MorphingPillNavigationTest`: all five destinations expose an accessible name, only
+  the active one is selected, and a click reports the destination.
+- `GameSegmentedControlTest`: radio role, selected state, 48 dp minimum touch target,
+  and click reporting - also with no preselection.
+- `ResourceRingTest`: value content description and `ProgressBarRangeInfo`, including
+  out-of-range progress clamping.
+- `UpgradeTimerCardTest`: category, item name and remaining time render; correction and
+  delete actions are reachable and at least 48 dp tall.
+- Run with `gradle :app:connectedDebugAndroidTest` on a device or emulator. CI runs it
+  on an API 34 emulator (`.github/workflows/build-apk.yml`).
