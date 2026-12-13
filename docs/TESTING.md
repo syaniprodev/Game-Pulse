@@ -17,6 +17,8 @@
 - Clash structural parser: section grouping, export timestamp, timer mapping, catalog names, section-based village/category, duplicate data-ID naming, malformed JSON, missing `data`, invalid field types, empty/inactive entries, and unknown entry fields.
 - Upgrade timer village/category invariants, including Pet House only in Home Village.
 - HoYoLAB adapter: DS formulas (gen1/gen2 sorted query), daily-note parsing (string/number recovery time, login rejection, malformed payloads, resin above cap), credential validation, client URL/header construction with a fake transport, profile fallback on login rejection, and snapshot mapping (server maximum, absolute timestamp, SYNCED status, previous data kept on failure).
+- Screenshot OCR parser: label requirement, `current/max` and lone-number extraction, excluded Resin variants, recovery-timer and percentage stripping, ambiguous lines, configured-maximum validation, screen/local maximum mismatch, crystal separation, deduplication, and negative numbers.
+- Screenshot snapshot provider: confirmed value saved with the `screenshot-ocr` source id, `MANUAL` status, absolute timestamp, and configured maximum.
 
 ## Integration tests
 - Room insert/update/delete and migration (requires an Android device or emulator).
@@ -33,6 +35,7 @@
 - Per-game accent editing and reset.
 - Home Village / Builder Base switching.
 - Accessibility and narrow screen layouts.
+- Screenshot import: photo picker, ML Kit OCR, candidate selection, and confirmation before saving (requires a device or emulator; there is no automated test yet).
 
 ## Truthfulness
 All demo values must display a DEMO or Preview marker. Tests must not use actual user credentials or live game account sessions.

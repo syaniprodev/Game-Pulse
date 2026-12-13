@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
@@ -107,7 +108,13 @@ import com.gamepulse.data.importer.incompatibleCategory
 import com.gamepulse.data.importer.suggestedVillage
 import com.gamepulse.data.importer.toUpgradeTimers
 import com.gamepulse.data.local.GamePulseDatabaseProvider
+import com.gamepulse.data.ocr.MlKitOcrEngine
+import com.gamepulse.data.ocr.OcrEngine
+import com.gamepulse.data.ocr.OcrResult
+import com.gamepulse.data.ocr.ScreenshotParseResult
+import com.gamepulse.data.ocr.ScreenshotValueParser
 import com.gamepulse.data.provider.ManualResourceProvider
+import com.gamepulse.data.provider.ScreenshotResourceProvider
 import com.gamepulse.data.remote.hoyolab.HoYoLabClient
 import com.gamepulse.data.remote.hoyolab.HoYoLabCredentialStore
 import com.gamepulse.data.remote.hoyolab.HoYoLabCredentials
@@ -190,6 +197,7 @@ fun GamePulseApp() {
     val database = remember(context) { GamePulseDatabaseProvider.get(context) }
     val resourceRepository = remember(database) { RoomResourceRepository(database.resourceSnapshotDao()) }
     val manualProvider = remember(resourceRepository) { ManualResourceProvider(resourceRepository) }
+    val screenshotProvider = remember(resourceRepository) { ScreenshotResourceProvider(resourceRepository) }
     val hoYoLabStore = remember(context) { HoYoLabCredentialStore(context, KeystoreSecretCodec()) }
     val hoYoLabProvider = remember(resourceRepository) {
         HoYoLabResourceProvider(HoYoLabClient(HttpUrlConnectionTransport()), resourceRepository)
@@ -204,6 +212,7 @@ fun GamePulseApp() {
     val wuwaDependencies = remember(wuwaStore, wuwaProvider) {
         WuwaDependencies(wuwaStore, wuwaProvider)
     }
+    val ocrEngine = remember(context) { MlKitOcrEngine(context) }
     val timerRepository = remember(database) { RoomUpgradeTimerRepository(database.upgradeTimerDao()) }
     val backupRepository = remember(context, database, repository) { BackupRepository(context, database, repository) }
     val snapshotsFlow = remember(resourceRepository) { resourceRepository.observeAll() }
@@ -286,7 +295,11 @@ fun GamePulseApp() {
                             onSaveValue = { value ->
                                 manualProvider.save(GameMechanics.GenshinResin, value)
                             },
-                            hoYoLab = hoYoLabDependencies
+                            onSaveScreenshotValue = { value ->
+                                screenshotProvider.save(GameMechanics.GenshinResin, value)
+                            },
+                            hoYoLab = hoYoLabDependencies,
+                            ocrEngine = ocrEngine
                         )
                         AppTab.WUWA -> ResourceDetailScreen(
                             config = GameMechanics.WuwaWaveplate,
@@ -305,7 +318,11 @@ fun GamePulseApp() {
                             wuwa = wuwaDependencies,
                             onSaveValue = { value ->
                                 manualProvider.save(GameMechanics.WuwaWaveplate, value)
-                            }
+                            },
+                            onSaveScreenshotValue = { value ->
+                                screenshotProvider.save(GameMechanics.WuwaWaveplate, value)
+                            },
+                            ocrEngine = ocrEngine
                         )
                         AppTab.CLASH -> ClashScreen(
                             village = clashVillage,
@@ -597,6 +614,8 @@ private fun ResourceDetailScreen(
     extra: String = "",
     hoYoLab: HoYoLabDependencies? = null,
     wuwa: WuwaDependencies? = null,
+    ocrEngine: OcrEngine? = null,
+    onSaveScreenshotValue: suspend (Int) -> Result<Unit>,
     onSaveValue: suspend (Int) -> Result<Unit>
 ) {
     val now = rememberNowTicker()
@@ -715,6 +734,19 @@ private fun ResourceDetailScreen(
                     glassMode = glassMode,
                     textColor = textColor,
                     subColor = subColor
+                )
+            }
+        }
+        ocrEngine?.let { engine ->
+            item {
+                ScreenshotImportCard(
+                    config = config,
+                    ocrEngine = engine,
+                    accent = accent,
+                    glassMode = glassMode,
+                    textColor = textColor,
+                    subColor = subColor,
+                    onSaveValue = onSaveScreenshotValue
                 )
             }
         }
@@ -1890,6 +1922,167 @@ private data class WuwaDependencies(
     val store: WuwaCredentialStore,
     val provider: WuwaLauncherResourceProvider
 )
+
+@Composable
+private fun ScreenshotImportCard(
+    config: ResourceConfig,
+    ocrEngine: OcrEngine,
+    accent: GameAccent,
+    glassMode: GlassMode,
+    textColor: Color,
+    subColor: Color,
+    onSaveValue: suspend (Int) -> Result<Unit>
+) {
+    val scope = rememberCoroutineScope()
+    var parsed by remember { mutableStateOf<ScreenshotParseResult?>(null) }
+    var selectedValue by remember { mutableStateOf<Int?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            parsed = null
+            selectedValue = null
+            message = null
+            error = null
+            scope.launch {
+                busy = true
+                when (val result = withContext(Dispatchers.IO) { ocrEngine.recognize(uri) }) {
+                    is OcrResult.Success -> {
+                        val reading = ScreenshotValueParser.parse(
+                            text = result.text,
+                            resourceType = config.resourceType,
+                            configuredMaximum = config.maximum
+                        )
+                        parsed = reading
+                        selectedValue = reading.candidates.firstOrNull()?.value
+                        if (reading.candidates.isEmpty()) {
+                            error = "Nilai ${config.resourceType.toLabel()} tidak ditemukan pada gambar."
+                        }
+                    }
+                    is OcrResult.Failure -> error = result.message
+                }
+                busy = false
+            }
+        }
+    }
+
+    GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
+        Text("Import screenshot (OCR)", color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(
+            "Opsional. Pilih gambar sendiri; OCR berjalan di perangkat dan gambar tidak diunggah atau disimpan. Nilai hanya disimpan setelah dikonfirmasi.",
+            color = subColor,
+            fontSize = 10.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(
+                onClick = {
+                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                enabled = !busy
+            ) { Text("Pilih gambar") }
+            if (busy) {
+                Text("Membaca gambar...", color = subColor, fontSize = 11.sp)
+            }
+        }
+        val reading = parsed
+        if (reading != null && reading.candidates.isNotEmpty()) {
+            Text("Pilih nilai yang terbaca:", color = textColor, fontSize = 11.sp)
+            reading.candidates.forEach { candidate ->
+                val selected = candidate.value == selectedValue
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) accent.primary.copy(alpha = 0.16f) else subColor.copy(alpha = 0.08f))
+                        .selectable(
+                            selected = selected,
+                            role = Role.RadioButton,
+                            onClick = { selectedValue = candidate.value }
+                        )
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "${candidate.value} / ${candidate.maximum ?: config.maximum}",
+                            color = if (selected) accent.primary else textColor,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            candidate.rawLine,
+                            color = subColor,
+                            fontSize = 9.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(Modifier.height(5.dp))
+            }
+            reading.crystal?.let { crystal ->
+                Text("Waveplate Crystal terbaca: $crystal (belum disimpan).", color = subColor, fontSize = 10.sp)
+            }
+            reading.notes.forEach { note ->
+                Text(note, color = subColor, fontSize = 10.sp)
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = {
+                        val value = selectedValue
+                        if (value != null) {
+                            scope.launch {
+                                saving = true
+                                onSaveValue(value).fold(
+                                    onSuccess = {
+                                        message = "Nilai $value tersimpan dari screenshot."
+                                        parsed = null
+                                        selectedValue = null
+                                        error = null
+                                    },
+                                    onFailure = { error = it.message ?: "Gagal menyimpan nilai." }
+                                )
+                                saving = false
+                            }
+                        }
+                    },
+                    enabled = selectedValue != null && !saving
+                ) { Text(if (saving) "Menyimpan..." else "Simpan ${selectedValue ?: ""}") }
+                TextButton(
+                    onClick = {
+                        parsed = null
+                        selectedValue = null
+                        error = null
+                    }
+                ) { Text("Batal") }
+            }
+        }
+        if (reading != null && reading.candidates.isEmpty()) {
+            reading.notes.forEach { note ->
+                Text(note, color = subColor, fontSize = 10.sp)
+            }
+        }
+        message?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, color = subColor, fontSize = 11.sp)
+        }
+        error?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+        }
+    }
+}
+
+private fun ResourceType.toLabel(): String = when (this) {
+    ResourceType.ORIGINAL_RESIN -> "Resin"
+    ResourceType.WAVEPLATE -> "Waveplate"
+    ResourceType.WAVEPLATE_CRYSTAL -> "Waveplate Crystal"
+}
 
 @Composable
 private fun HoYoLabSyncCard(

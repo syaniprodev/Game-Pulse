@@ -34,6 +34,7 @@ object ProviderStatusCatalog {
     const val MANUAL_SOURCE_ID: String = "manual"
     const val HOYOLAB_SOURCE_ID: String = "hoyolab"
     const val WUWA_LAUNCHER_SOURCE_ID: String = "wuwa-launcher"
+    const val SCREENSHOT_OCR_SOURCE_ID: String = "screenshot-ocr"
 
     private val manualGenshin = ProviderStatus(
         game = Game.GENSHIN,
@@ -51,6 +52,15 @@ object ProviderStatusCatalog {
         classification = ProviderClassification.UNOFFICIAL,
         availability = ProviderAvailability.CREDENTIALS_REQUIRED,
         detail = "Butuh cookie sesi HoYoLAB dan header DS. Endpoint tidak terdokumentasi resmi."
+    )
+
+    private val genshinScreenshot = ProviderStatus(
+        game = Game.GENSHIN,
+        sourceId = SCREENSHOT_OCR_SOURCE_ID,
+        displayName = "Screenshot OCR",
+        classification = ProviderClassification.EXPERIMENTAL,
+        availability = ProviderAvailability.AVAILABLE,
+        detail = "Teks dibaca lokal dari gambar pilihan pengguna; nilai dikonfirmasi sebelum disimpan."
     )
 
     private val manualWuwa = ProviderStatus(
@@ -71,7 +81,17 @@ object ProviderStatusCatalog {
         detail = "Butuh oauthCode, playerId, dan region dari cache launcher. API tidak terdokumentasi."
     )
 
-    val all: List<ProviderStatus> = listOf(manualGenshin, hoyolab, manualWuwa, wuwaLauncher)
+    private val wuwaScreenshot = ProviderStatus(
+        game = Game.WUTHERING_WAVES,
+        sourceId = SCREENSHOT_OCR_SOURCE_ID,
+        displayName = "Screenshot OCR",
+        classification = ProviderClassification.EXPERIMENTAL,
+        availability = ProviderAvailability.AVAILABLE,
+        detail = "Teks dibaca lokal dari gambar pilihan pengguna; nilai dikonfirmasi sebelum disimpan."
+    )
+
+    val all: List<ProviderStatus> =
+        listOf(manualGenshin, hoyolab, genshinScreenshot, manualWuwa, wuwaLauncher, wuwaScreenshot)
 
     fun forGame(game: Game): List<ProviderStatus> = all.filter { it.game == game }
 }

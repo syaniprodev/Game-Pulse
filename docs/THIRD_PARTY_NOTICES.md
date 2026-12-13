@@ -28,6 +28,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## ML Kit Text Recognition
+
+The optional screenshot import uses the bundled ML Kit Text Recognition v2
+(Latin) artifact `com.google.mlkit:text-recognition:16.0.1` from Google.
+
+ML Kit is a Google SDK governed by the ML Kit Terms of Service
+(https://developers.google.com/ml-kit/terms); it is not distributed under an
+open-source license. The model runs on-device, and GamePulse does not send the
+selected image to Google.
+
 ## Supercell
 
 Clash of Clans is a trademark of Supercell Oy. Game values belong to Supercell.
