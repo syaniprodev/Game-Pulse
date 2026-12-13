@@ -54,13 +54,13 @@ class ReminderAlarmSchedulingTest {
         val reminder = reminder(Instant.now().plusSeconds(1_800))
 
         scheduler.reschedule(listOf(reminder))
-        assertEquals(1, pendingReminderAlarms())
+        assertAlarmCount(1, "after scheduling")
 
         scheduler.reschedule(listOf(reminder))
-        assertEquals(1, pendingReminderAlarms())
+        assertAlarmCount(1, "after replanning the same reminder")
 
         scheduler.reschedule(emptyList())
-        assertEquals(0, pendingReminderAlarms())
+        assertAlarmCount(0, "after cancelling")
     }
 
     @Test
@@ -69,10 +69,20 @@ class ReminderAlarmSchedulingTest {
         timerId = dao.save(timer(finishAt = System.currentTimeMillis() + 3_600_000))
 
         scheduler.reschedule(listOf(reminder(Instant.now().plusSeconds(1_800))))
-        assertEquals(1, pendingReminderAlarms())
+        assertAlarmCount(1, "after scheduling")
 
         scheduler.reschedule(listOf(reminder(Instant.now().plusSeconds(2_400))))
-        assertEquals(1, pendingReminderAlarms())
+        assertAlarmCount(1, "after changing the trigger time")
+    }
+
+    private fun assertAlarmCount(expected: Int, step: String) {
+        val section = reminderAlarmSection()
+        val state = context.getSharedPreferences("gamepulse_reminders", Context.MODE_PRIVATE).all
+        assertEquals(
+            "$step (persisted=$state)\n$section",
+            expected,
+            section.lines().count { it.contains(TAG) }
+        )
     }
 
     private fun reminder(triggerAt: Instant) = PlannedReminder(
@@ -86,13 +96,11 @@ class ReminderAlarmSchedulingTest {
         timerId = timerId
     )
 
-    /** Counts pending (not historical) alarms whose tag is our allow-while-idle reminder. */
-    private fun pendingReminderAlarms(): Int =
+    /** The pending-alarm part of the dump, before the per-package statistics. */
+    private fun reminderAlarmSection(): String =
         shell("dumpsys alarm")
             .substringAfter("Pending alarm batches")
             .substringBefore("Alarm stats")
-            .lines()
-            .count { it.contains("*walarm*:${ReminderScheduler.ACTION_REMIND}") }
 
     private fun shell(command: String): String {
         val descriptor = InstrumentationRegistry.getInstrumentation()
@@ -121,5 +129,6 @@ class ReminderAlarmSchedulingTest {
 
     companion object {
         private const val REQUEST_CODE = 987_654
+        private const val TAG = "*walarm*:${ReminderScheduler.ACTION_REMIND}"
     }
 }
