@@ -28,6 +28,28 @@ android {
         compose = true
     }
 
+    val keystorePath = providers.environmentVariable("KEYSTORE_FILE").orNull
+    val keystorePassword = providers.environmentVariable("KEYSTORE_PASSWORD").orNull
+    val keyAliasValue = providers.environmentVariable("KEY_ALIAS").orNull
+    val keyPasswordValue = providers.environmentVariable("KEY_PASSWORD").orNull
+
+    signingConfigs {
+        if (keystorePath != null && keystorePassword != null && keyAliasValue != null && keyPasswordValue != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = keystorePassword
+                keyAlias = keyAliasValue
+                keyPassword = keyPasswordValue
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
