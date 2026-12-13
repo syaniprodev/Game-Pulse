@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -51,6 +52,10 @@ fun NotificationSettingsCard(
     }
     var blockedChannels by remember { mutableStateOf(readBlockedChannels(context)) }
     var exactAllowed by remember { mutableStateOf(scheduler.canScheduleExactAlarms()) }
+    val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
+    var batteryRestricted by remember {
+        mutableStateOf(!powerManager.isIgnoringBatteryOptimizations(context.packageName))
+    }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {
@@ -63,6 +68,7 @@ fun NotificationSettingsCard(
                 notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
                 blockedChannels = readBlockedChannels(context)
                 exactAllowed = scheduler.canScheduleExactAlarms()
+                batteryRestricted = !powerManager.isIgnoringBatteryOptimizations(context.packageName)
             }
         }
         activity?.lifecycle?.addObserver(observer)
@@ -141,6 +147,24 @@ fun NotificationSettingsCard(
                     )
                 }
             ) { Text("Izinkan alarm presisi") }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            if (batteryRestricted) {
+                "Optimisasi baterai aktif: pengingat bisa tertunda saat Doze atau hemat daya."
+            } else {
+                "Optimisasi baterai tidak membatasi pengingat."
+            },
+            color = subColor,
+            fontSize = 11.sp
+        )
+        if (batteryRestricted) {
+            TextButton(
+                modifier = Modifier.minTouchTarget(),
+                onClick = {
+                    context.startSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }
+            ) { Text("Buka pengaturan baterai") }
         }
     }
 }
