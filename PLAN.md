@@ -31,7 +31,7 @@
 - Add repositories and manual edit flows.
 - Add backup/export later, after schema stabilizes.
 
-**Exit criteria:** app relaunch retains data; updates do not duplicate records; invalid inputs are rejected with clear messages.
+**Exit criteria:** app relaunch retains data; updates do not duplicate records; invalid inputs are rejected with clear messages. Verified by instrumented tests on an emulator (GitHub Actions, `Instrumented Tests` workflow).
 
 ## Phase 4 — Notification engine
 - Implement notification channels and runtime permission flow.
@@ -71,9 +71,8 @@
 
 ## Remaining work order (user priority, recorded 2026-12-13)
 Keep this order unless the user changes it:
-1. Instrumented integration tests on device/emulator for Room, DataStore, and the backup/restore round-trip (tests written; still needs a device run, remaining Phase 3 verification).
-2. Battery/background-restriction testing for alarms and WorkManager.
-3. Accessibility, contrast, and narrow-screen audit; split UI state into ViewModels and one reusable component per file (technical debt from Phase 1).
-4. Release signing via GitHub secrets, then a signed release APK.
-5. Update README and the known-limitations list.
-6. Low priority: wait for a real Clash export fixture before upgrading the parser status from Experimental.
+1. Battery/background-restriction testing for alarms and WorkManager.
+2. Accessibility, contrast, and narrow-screen audit; split UI state into ViewModels and one reusable component per file (technical debt from Phase 1).
+3. Release signing via GitHub secrets, then a signed release APK.
+4. Update README and the known-limitations list.
+5. Low priority: wait for a real Clash export fixture before upgrading the parser status from Experimental.
