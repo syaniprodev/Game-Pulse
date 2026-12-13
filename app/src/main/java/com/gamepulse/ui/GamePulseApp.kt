@@ -45,6 +45,7 @@ import com.gamepulse.ui.components.MorphingPillNavigation
 import com.gamepulse.ui.model.GameAccent
 import com.gamepulse.ui.model.GlassMode
 import com.gamepulse.ui.model.ThemeMode
+import com.gamepulse.ui.model.accentFor
 import com.gamepulse.ui.model.defaultAccents
 import com.gamepulse.ui.screens.ClashScreen
 import com.gamepulse.ui.screens.HomeScreen
@@ -151,7 +152,7 @@ fun GamePulseApp() {
                             subtitle = "Original Resin",
                             rate = "+1 Resin setiap 8 menit",
                             providers = ProviderStatusCatalog.forGame(Game.GENSHIN),
-                            accent = accentMap.getValue("Genshin"),
+                            accent = accentMap.accentFor("Genshin"),
                             glassMode = glassMode,
                             textColor = colors.text,
                             subColor = colors.sub,
@@ -170,7 +171,7 @@ fun GamePulseApp() {
                             rate = "+1 Waveplate setiap 6 menit",
                             extra = "Waveplate Crystal dipantau terpisah setelah data storage tersedia.",
                             providers = ProviderStatusCatalog.forGame(Game.WUTHERING_WAVES),
-                            accent = accentMap.getValue("WuWa"),
+                            accent = accentMap.accentFor("WuWa"),
                             glassMode = glassMode,
                             textColor = colors.text,
                             subColor = colors.sub,
@@ -186,7 +187,7 @@ fun GamePulseApp() {
                             onDeleteTimer = viewModel::deleteTimer,
                             onReplaceImported = viewModel::replaceImportedTimers,
                             onCorrectTimer = viewModel::correctTimer,
-                            accent = accentMap.getValue("Clash"),
+                            accent = accentMap.accentFor("Clash"),
                             glassMode = glassMode,
                             textColor = colors.text,
                             subColor = colors.sub

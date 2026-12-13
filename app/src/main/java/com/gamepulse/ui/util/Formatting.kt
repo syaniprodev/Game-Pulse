@@ -12,10 +12,17 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-fun formatTimestamp(instant: Instant): String =
-    DateTimeFormatter.ofPattern("dd MMM HH:mm", Locale.getDefault())
-        .withZone(ZoneId.systemDefault())
-        .format(instant)
+private val timestampFormatters =
+    java.util.concurrent.ConcurrentHashMap<Pair<Locale, ZoneId>, DateTimeFormatter>()
+
+fun formatTimestamp(instant: Instant): String {
+    val locale = Locale.getDefault()
+    val zone = ZoneId.systemDefault()
+    val formatter = timestampFormatters.getOrPut(locale to zone) {
+        DateTimeFormatter.ofPattern("dd MMM HH:mm", locale).withZone(zone)
+    }
+    return formatter.format(instant)
+}
 
 fun VillageType.toVillageLabel(): String = when (this) {
     VillageType.HOME_VILLAGE -> "Home Village"

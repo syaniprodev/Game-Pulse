@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gamepulse.ui.model.GameAccent
 import com.gamepulse.ui.model.GlassMode
+import com.gamepulse.ui.model.accentFor
 import com.gamepulse.ui.model.defaultAccents
 import com.gamepulse.ui.util.minTouchTarget
 import com.gamepulse.ui.util.toComposeColor
@@ -110,7 +111,7 @@ fun AccentEditor(
             TextButton(
                 modifier = Modifier.minTouchTarget(),
                 onClick = {
-                    val defaults = defaultAccents.getValue(game)
+                    val defaults = defaultAccents.accentFor(game)
                     primaryHex = defaults.primary.toHex()
                     secondaryHex = defaults.secondary.toHex()
                     onApply(defaults)

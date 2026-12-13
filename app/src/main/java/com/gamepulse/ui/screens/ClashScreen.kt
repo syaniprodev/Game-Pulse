@@ -26,13 +26,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gamepulse.core.time.Clock
 import com.gamepulse.core.validation.ManualEntryResult
 import com.gamepulse.core.validation.ManualEntryValidator
 import com.gamepulse.domain.model.TimerConfidence
 import com.gamepulse.domain.model.UpgradeCategory
 import com.gamepulse.domain.model.UpgradeTimer
 import com.gamepulse.domain.model.VillageType
+import com.gamepulse.domain.model.requiredVillage
 import com.gamepulse.domain.timer.UpgradeTimerEngine
 import com.gamepulse.ui.components.CocImportCard
 import com.gamepulse.ui.components.GameSegmentedControl
@@ -66,13 +66,9 @@ fun ClashScreen(
     subColor: Color
 ) {
     val now = rememberNowTicker()
-    val engine = UpgradeTimerEngine(Clock { now })
+    val engine = remember { UpgradeTimerEngine() }
     val categories = remember(village) {
-        if (village == VillageType.HOME_VILLAGE) {
-            listOf(UpgradeCategory.BUILDER, UpgradeCategory.LABORATORY, UpgradeCategory.PET_HOUSE)
-        } else {
-            listOf(UpgradeCategory.MASTER_BUILDER, UpgradeCategory.STAR_LABORATORY)
-        }
+        UpgradeCategory.entries.filter { it.requiredVillage() == village }
     }
     var selectedCategory by rememberSaveable(village.name) { mutableStateOf(categories.first().name) }
     var itemName by rememberSaveable(village.name) { mutableStateOf("") }
@@ -81,7 +77,9 @@ fun ClashScreen(
     var formMessage by remember { mutableStateOf<String?>(null) }
     var correctingTimer by remember { mutableStateOf<UpgradeTimer?>(null) }
     val scope = rememberCoroutineScope()
-    val villageTimers = timers.filter { it.villageType == village }.sortedBy { it.finishAt }
+    val villageTimers = remember(timers, village) {
+        timers.filter { it.villageType == village }.sortedBy { it.finishAt }
+    }
 
     correctingTimer?.let { timer ->
         TimerCorrectionDialog(

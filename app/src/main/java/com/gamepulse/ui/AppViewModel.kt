@@ -72,8 +72,10 @@ class GamePulseViewModel(application: Application) : AndroidViewModel(applicatio
     )
 
     init {
+        // Re-plan reminders from the same StateFlow subscriptions the UI reads, so each
+        // Room flow keeps exactly one observer instead of a second direct collection.
         viewModelScope.launch {
-            combine(resourceRepository.observeAll(), timerRepository.observeAll()) { snapshots, timers ->
+            combine(snapshots, upgradeTimers) { snapshots, timers ->
                 snapshots to timers
             }.collect { (resourceSnapshots, upgradeTimersList) ->
                 withContext(Dispatchers.IO) {

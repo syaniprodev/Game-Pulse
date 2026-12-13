@@ -24,6 +24,7 @@ import com.gamepulse.ui.components.ScreenHeader
 import com.gamepulse.ui.components.SmallMetric
 import com.gamepulse.ui.model.GameAccent
 import com.gamepulse.ui.model.GlassMode
+import com.gamepulse.ui.model.accentFor
 import com.gamepulse.ui.util.minTouchTarget
 
 @Composable
@@ -50,7 +51,7 @@ fun HomeScreen(
                 current = 145,
                 maximum = 200,
                 fullIn = "07:20:00",
-                accent = accents.getValue("Genshin"),
+                accent = accents.accentFor("Genshin"),
                 glassMode = glassMode,
                 textColor = textColor,
                 subColor = subColor,
@@ -64,16 +65,16 @@ fun HomeScreen(
                 current = 180,
                 maximum = 240,
                 fullIn = "06:00:00",
-                accent = accents.getValue("WuWa"),
+                accent = accents.accentFor("WuWa"),
                 glassMode = glassMode,
                 textColor = textColor,
                 subColor = subColor,
-                footer = "Waveplate Crystal · data belum disambungkan",
+                footer = "Waveplate Crystal Â· data belum disambungkan",
                 onClick = { onNavigate(AppTab.WUWA) }
             )
         }
         item {
-            GlassCard(glassMode, accents.getValue("Clash"), Modifier.fillMaxWidth()) {
+            GlassCard(glassMode, accents.accentFor("Clash"), Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -88,7 +89,7 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallMetric("3", "Active", accents.getValue("Clash").primary, Modifier.weight(1f))
+                    SmallMetric("3", "Active", accents.accentFor("Clash").primary, Modifier.weight(1f))
                     SmallMetric("2", "Available", textColor, Modifier.weight(1f))
                     SmallMetric("05:32", "Next finish", textColor, Modifier.weight(1f))
                 }
@@ -96,7 +97,7 @@ fun HomeScreen(
                 TextButton(
                     modifier = Modifier.minTouchTarget(),
                     onClick = { onNavigate(AppTab.CLASH) }
-                ) { Text("Open Clash monitor  →") }
+                ) { Text("Open Clash monitor  â†’") }
             }
         }
         item {

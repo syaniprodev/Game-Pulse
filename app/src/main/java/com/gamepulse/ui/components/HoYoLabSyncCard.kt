@@ -53,7 +53,8 @@ fun HoYoLabSyncCard(
     subColor: Color
 ) {
     val saved by store.credentials.collectAsState(initial = null)
-    var cookieText by rememberSaveable { mutableStateOf("") }
+    // The cookie is a live secret: keep it out of saved instance state on purpose.
+    var cookieText by remember { mutableStateOf("") }
     var uidText by rememberSaveable { mutableStateOf("") }
     var serverName by rememberSaveable { mutableStateOf(HoYoLabServer.ASIA.name) }
     var message by remember { mutableStateOf<String?>(null) }

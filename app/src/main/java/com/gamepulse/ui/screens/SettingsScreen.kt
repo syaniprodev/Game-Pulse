@@ -47,6 +47,7 @@ import com.gamepulse.ui.components.ScreenHeader
 import com.gamepulse.ui.model.GameAccent
 import com.gamepulse.ui.model.GlassMode
 import com.gamepulse.ui.model.ThemeMode
+import com.gamepulse.ui.model.accentFor
 import com.gamepulse.ui.util.minTouchTarget
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -142,7 +143,7 @@ fun SettingsScreen(
                         }
                         if (active) {
                             Text(
-                                "✓",
+                                "âœ“",
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
                             )
@@ -224,7 +225,7 @@ fun SettingsScreen(
             }
         }
         items(GAME_NAMES) { game ->
-            AccentEditor(game, accents.getValue(game), glassMode, textColor, subColor) { value ->
+            AccentEditor(game, accents.accentFor(game), glassMode, textColor, subColor) { value ->
                 onAccentChange(game, value)
             }
         }

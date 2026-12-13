@@ -25,7 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gamepulse.core.time.Clock
 import com.gamepulse.core.time.formatDuration
 import com.gamepulse.core.validation.ManualEntryResult
 import com.gamepulse.core.validation.ManualEntryValidator
@@ -67,7 +66,8 @@ fun ResourceDetailScreen(
     onSaveValue: suspend (Int) -> Result<Unit>
 ) {
     val now = rememberNowTicker()
-    val state = snapshot?.let { RegenerationCalculator(Clock { now }).stateAt(it, now) }
+    val calculator = remember { RegenerationCalculator() }
+    val state = snapshot?.let { calculator.stateAt(it, now) }
     val effectiveStatus = snapshot?.let { SourceFreshness.effectiveStatus(it, now) }
     val scope = rememberCoroutineScope()
     var valueText by rememberSaveable(config.game.name, config.resourceType.name) { mutableStateOf("") }
