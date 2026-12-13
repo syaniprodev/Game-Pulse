@@ -79,7 +79,7 @@ class BackupRoundTripIntegrationTest {
         database.resourceSnapshotDao().save(snapshot())
         assertTrue(backup.export(Uri.fromFile(backupFile)).isSuccess)
 
-        database.resourceSnapshotDao().save(snapshot(game = "WUTHERING_WAVES", resourceType = "WAVEPLATE"))
+        database.resourceSnapshotDao().save(snapshot(game = "WUTHERING_WAVES", resourceType = "WAVEPLATE", currentValue = 42))
         database.resourceSnapshotDao().save(snapshot(currentValue = 1, observedAt = 9_999))
 
         assertTrue(backup.restore(Uri.fromFile(backupFile)).isSuccess)
@@ -89,7 +89,7 @@ class BackupRoundTripIntegrationTest {
         val genshin = rows.single { it.game == "GENSHIN" }
         assertEquals(120, genshin.currentValue)
         assertEquals(1_700_000_000_000L, genshin.observedAt)
-        assertEquals(1, rows.single { it.game == "WUTHERING_WAVES" }.currentValue)
+        assertEquals(42, rows.single { it.game == "WUTHERING_WAVES" }.currentValue)
     }
 
     @Test
