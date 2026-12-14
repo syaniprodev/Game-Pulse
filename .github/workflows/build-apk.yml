@@ -39,6 +39,15 @@ jobs:
         shell: bash
         run: |
           stat -c '* `%n` %s bytes' debug/*.apk release/*-unsigned.apk | tee -a "$GITHUB_STEP_SUMMARY"
+          for apk in debug/*.apk release/*-unsigned.apk; do
+            unzip -lv "$apk" | awk -v apk="$apk" '
+              $8 ~ /^classes[0-9]*\.dex$/ { dex += $3 }
+              $8 ~ /^lib\// { native += $3 }
+              $8 ~ /libmlkit_google_ocr_pipeline\.so$/ { ocr += $3 }
+              $8 ~ /^assets\// { assets += $3 }
+              $8 ~ /^(res\/|resources\.arsc$)/ { resources += $3 }
+              END { print apk, "packed bytes: DEX", dex, "native", native, "(includes OCR", ocr+0, ") assets", assets, "resources", resources }' | tee -a "$GITHUB_STEP_SUMMARY"
+          done
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
