@@ -70,7 +70,7 @@ Create packages only when implementation reaches the relevant phase; avoid empty
 - The import card accepts pasted JSON or a document chosen through the Storage Access Framework; the file is read locally with a bounded character budget (2,000,000) and never uploaded.
 - `replaceBySource("coc-export", timers)` runs delete-and-insert in one Room transaction, so re-import replaces imported rows while manual timers survive, and failures keep the previous snapshot.
 - `UpgradeTimer` rejects `PET_HOUSE`, `LABORATORY`, and `BUILDER` outside Home Village, and `MASTER_BUILDER`/`STAR_LABORATORY` outside Builder Base.
-- A real sanitized export fixture is still required before claiming official schema support.
+- The sanitized fixture `app/src/test/resources/coc/export_2026_12_v1.json` covers one observed export. Other versions and undocumented fields remain unverified.
 
 ## Providers and source freshness (Phase 5)
 
@@ -85,7 +85,6 @@ Create packages only when implementation reaches the relevant phase; avoid empty
 - `HoYoLabResourceProvider` maps the daily note to a normal Resin `ResourceSnapshot`: `maximumValue` comes from the server's `max_resin`, `observedAt` is the device clock, `sourceId = "hoyolab"`, and `syncStatus = SYNCED`. Any failure returns a typed `HoYoLabError` and leaves the previous snapshot untouched.
 - Sync is user-triggered from the Genshin screen. No WorkManager polling is registered, because the documented rate limit is roughly 30 accounts/day per cookie.
 - The endpoint is private and the DS profile is unconfirmed; `docs/HOYOLAB_SYNC.md` records sources, open questions, and failure behavior.
-- Remote sync, credential storage, and rate-limit/backoff remain unimplemented until a verified endpoint, authentication flow, and sanitized response fixture exist.
 
 ## Screenshot OCR (Phase 5, optional)
 

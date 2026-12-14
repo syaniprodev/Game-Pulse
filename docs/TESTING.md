@@ -1,5 +1,16 @@
 # Testing Strategy
 
+## Build checks
+
+Use the checked-in Gradle 9.6.0 wrapper with JDK 17 and Android SDK platform 37.1. On Windows use `.\gradlew.bat` in place of `./gradlew`.
+
+```bash
+./gradlew :app:assembleDebug :app:assembleRelease
+./gradlew :app:testDebugUnitTest :app:lintDebug --continue
+```
+
+`Build APK` uploads unit test and lint reports even on failure. Compare the APK byte counts in the job summary across runs for the same variant and signing state. The artifact download size includes ZIP compression. See [Release Signing](RELEASE_SIGNING.md) for the signing conditions.
+
 ## Unit tests
 - Resin ETA / threshold ETA / cap handling.
 - Waveplate ETA / threshold ETA.
@@ -12,7 +23,7 @@
 - Manual entry validation (blank, non-numeric, out-of-range resource values, timer minutes, item names).
 - Duration formatting for countdowns.
 - Entity / domain mapping round trips and corrupt-row dropping.
-- Import parser fixtures for every supported schema version. The current structural v1 fixture is synthetic because no real Clash export fixture exists yet.
+- Check parser changes against the sanitized village export in `app/src/test/resources/coc/export_2026_12_v1.json` and synthetic cases for invalid fields and unsupported formats.
 - Backup codec round trip, version/format rejection, duplicate-key rejection, invalid accent HEX, unknown enum values, and category/village mismatch.
 - Clash structural parser: section grouping, export timestamp, timer mapping, catalog names, section-based village/category, duplicate data-ID naming, malformed JSON, missing `data`, invalid field types, empty/inactive entries, and unknown entry fields.
 - Upgrade timer village/category invariants, including Pet House only in Home Village.
@@ -61,5 +72,6 @@ Compose UI:
 - `UpgradeTimerCardTest`: category, item name and remaining time render; correction and
   delete actions are reachable and at least 48 dp tall.
 
-Run with `gradle :app:connectedDebugAndroidTest` on a device or emulator. CI runs it
-on an API 34 emulator (`.github/workflows/instrumented-tests.yml`).
+Run with `./gradlew :app:connectedDebugAndroidTest` on a device or emulator. Only
+`Instrumented Tests` runs the API 34 emulator in CI and uploads the available HTML
+and XML results as `connected-test-reports`, including on failure.

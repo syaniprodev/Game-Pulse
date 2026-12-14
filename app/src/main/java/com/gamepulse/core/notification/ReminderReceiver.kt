@@ -126,7 +126,12 @@ class ReminderReceiver : BroadcastReceiver() {
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
             .build()
-        NotificationManagerCompat.from(context).notify(requestCode, notification)
+        try {
+            NotificationManagerCompat.from(context).notify(requestCode, notification)
+        } catch (_: SecurityException) {
+            // Permission can be revoked while the receiver reads reminder data from Room.
+            return
+        }
     }
 
     private fun canPostNotifications(context: Context): Boolean =

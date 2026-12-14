@@ -1,16 +1,20 @@
 package com.gamepulse.ui.model
 
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
+import com.gamepulse.R
 import com.gamepulse.data.GAME_NAMES
 
-enum class ThemeMode(val label: String) {
-    SYSTEM("System"), LIGHT("Light"), DARK("Dark")
+enum class ThemeMode(@StringRes val labelRes: Int) {
+    SYSTEM(R.string.settings_theme_system),
+    LIGHT(R.string.settings_theme_light),
+    DARK(R.string.settings_theme_dark)
 }
 
-enum class GlassMode(val title: String, val subtitle: String) {
-    MINIMAL("Minimal", "Bersih, blur/glow sangat tipis"),
-    BALANCE("Balance", "Glass, gradient, dan glow seimbang"),
-    FULL("Full", "Transparansi dan ambient glow lebih kuat")
+enum class GlassMode(@StringRes val titleRes: Int, @StringRes val subtitleRes: Int) {
+    MINIMAL(R.string.settings_glass_minimal, R.string.settings_glass_minimal_description),
+    BALANCE(R.string.settings_glass_balance, R.string.settings_glass_balance_description),
+    FULL(R.string.settings_glass_full, R.string.settings_glass_full_description)
 }
 
 data class GameAccent(val primary: Color, val secondary: Color)

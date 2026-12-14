@@ -17,9 +17,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gamepulse.R
 import com.gamepulse.core.validation.ManualEntryResult
 import com.gamepulse.core.validation.ManualEntryValidator
 import com.gamepulse.domain.model.UpgradeTimer
@@ -34,13 +37,14 @@ fun TimerCorrectionDialog(
     onSave: suspend (Int) -> Result<Unit>
 ) {
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
     var minutesText by rememberSaveable(timer.id) { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Koreksi timer") },
+        title = { Text(stringResource(R.string.clash_correct_title)) },
         text = {
             Column {
                 Text(timer.itemName, fontSize = 12.sp)
@@ -51,7 +55,7 @@ fun TimerCorrectionDialog(
                         minutesText = it.filter(Char::isDigit).take(5)
                         error = null
                     },
-                    label = { Text("Sisa waktu (menit)") },
+                    label = { Text(stringResource(R.string.clash_remaining_minutes)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
@@ -66,13 +70,13 @@ fun TimerCorrectionDialog(
                 modifier = Modifier.minTouchTarget(),
                 onClick = {
                     when (val parsed = ManualEntryValidator.timerMinutes(minutesText)) {
-                        is ManualEntryResult.Invalid -> error = parsed.error.toMessage()
+                        is ManualEntryResult.Invalid -> error = parsed.error.toMessage(resources)
                         is ManualEntryResult.Valid -> {
                             saving = true
                             scope.launch {
                                 onSave(parsed.value).fold(
                                     onSuccess = { onDismiss() },
-                                    onFailure = { error = it.message ?: "Gagal mengoreksi timer." }
+                                    onFailure = { error = it.message ?: resources.getString(R.string.clash_correct_failed) }
                                 )
                                 saving = false
                             }
@@ -80,14 +84,14 @@ fun TimerCorrectionDialog(
                     }
                 },
                 enabled = !saving
-            ) { Text(if (saving) "Menyimpan..." else "Simpan") }
+            ) { Text(stringResource(if (saving) R.string.action_saving else R.string.action_save)) }
         },
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.minTouchTarget(),
                 enabled = !saving
-            ) { Text("Batal") }
+            ) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
