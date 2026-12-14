@@ -36,12 +36,17 @@ class ReminderReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val content = resolveContent(appContext, intent)
-                if (content != null) postNotification(appContext, requestCode, intent, content)
+                deliver(appContext, intent, requestCode)
             } finally {
                 pendingResult.finish()
             }
         }
+    }
+
+    /** Resolves and posts one reminder; split from the broadcast lifecycle so tests can await it. */
+    internal suspend fun deliver(context: Context, intent: Intent, requestCode: Int) {
+        val content = resolveContent(context, intent) ?: return
+        postNotification(context, requestCode, intent, content)
     }
 
     /**
