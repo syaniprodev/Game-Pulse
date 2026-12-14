@@ -15,6 +15,7 @@ Android-native game resource and upgrade monitor. This repository is a **starter
 - User-triggered HoYoLAB sync for Genshin Resin. The session cookie is stored encrypted with a device-bound Android Keystore key.
 - Kuro launcher sync code for WuWa Waveplate (credential store, client, provider) and optional screenshot OCR code. Both are retained but currently hidden from the UI: the WuWa screen is manual-only, and Genshin offers HoYoLAB sync plus manual entry.
 - In-app JSON backup/restore of local data through the system file picker.
+- AlarmManager reminders for resource thresholds and Clash upgrade completion, with exact-alarm and battery-optimization status in Settings.
 - Selective UI reference notes and the original user-supplied `aw.html` in `design-reference/`.
 - Kilo Code instructions and staged roadmap.
 
@@ -24,9 +25,9 @@ Android-native game resource and upgrade monitor. This repository is a **starter
 - HoYoLAB sync is implemented but unofficial: it uses the private daily-note endpoint with the user's own cookie, the DS signature profile is unconfirmed, and there is no background sync. See `docs/HOYOLAB_SYNC.md`.
 - WuWa launcher sync is implemented but unofficial and currently not exposed in the UI: it uses the undocumented PC launcher widget endpoint with a user-supplied `oauthCode`, UID, and region. Kuro does not document the API. See `docs/WUWA_SYNC.md`.
 - Screenshot OCR is implemented but currently not exposed in the UI: it uses the bundled ML Kit Latin model on-device and a conservative parser that requires a visible resource label. The image is never uploaded or saved, and nothing would be stored without confirmation. Exact in-game layouts are unverified. See `docs/SCREENSHOT_IMPORT.md`.
-- Clash export import is experimental: it validates confirmed entry fields, maps `data` IDs through a community-derived catalog, and uses the export timestamp for finish times. A real sanitized export fixture is still missing, so the schema is not officially verified.
+- Clash export import is experimental: it validates confirmed entry fields, maps `data` IDs through a community-derived catalog, and uses the export timestamp for finish times. A sanitized real export now backs the parser tests (`app/src/test/resources/coc/export_2026_12_v1.json`), but the schema is undocumented by Supercell, 72 of the 283 IDs in that fixture are still unnamed (mostly decorations, obstacles, and equipment), and `cnt` semantics rest on community documentation. See `docs/COC_IMPORT_FORMAT.md`.
 - Clash of Clans: no OCR or live game API integration; timers come only from the in-game export snapshot and manual entry.
-- Notification reminders are scheduled from locally stored timestamps with AlarmManager. Exact timing depends on the exact-alarm permission; without it alarms fall back to inexact delivery and may be delayed by Doze or OEM battery management.
+- Notification reminders are scheduled from locally stored timestamps with AlarmManager. Exact timing depends on the exact-alarm permission; without it alarms fall back to inexact delivery and may be delayed by Doze or OEM battery management. See `docs/BATTERY_TESTING.md` for the device checklist; a physical-device pass is still pending.
 
 Implement the remaining phases in `PLAN.md`.
 
@@ -48,18 +49,10 @@ Settings → Backup & restore writes a versioned JSON file of the Room data and 
 Android Auto Backup additionally covers the Room database and DataStore preferences (`app/src/main/res/xml/backup_rules.xml` and `data_extraction_rules.xml`). The HoYoLAB and Kuro launcher credential DataStore files are explicitly excluded because their Keystore keys never leave the device. Alarm bookkeeping is excluded because reminders are rebuilt from stored timestamps on first launch and after reboot.
 
 ## Battery and background behavior
-The app uses no foreground service or continuous background work; reminders are one-shot AlarmManager alarms. Doze and aggressive OEM battery optimization can delay inexact alarms. Users can grant exact-alarm scheduling in system settings for precise timing. Verify on a physical device with battery optimization enabled before release.
+The app uses no foreground service or continuous background work; reminders are one-shot AlarmManager alarms. Doze and aggressive OEM battery optimization can delay inexact alarms. Users can grant exact-alarm scheduling in system settings for precise timing, and Settings shows whether battery optimization restricts the app with a link to the system list. Instrumented alarm tests run in CI; real-device Doze/OEM checks follow `docs/BATTERY_TESTING.md`.
 
 ## CI and release signing
-`.github/workflows/build-apk.yml` builds the debug APK and runs unit tests on every push and pull request, and uploads the debug APK as a workflow artifact. When a release keystore is configured it also builds and uploads a signed release APK.
-
-Add these GitHub repository secrets to enable the signed release:
-- `KEYSTORE_BASE64`: base64-encoded release keystore file.
-- `KEYSTORE_PASSWORD`
-- `KEY_ALIAS`
-- `KEY_PASSWORD`
-
-The Gradle signing config reads `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` from the environment. Without them, `assembleRelease` produces an unsigned APK.
+`.github/workflows/build-apk.yml` builds the debug APK, runs unit tests and instrumentation tests on an emulator, and uploads the debug APK on pushes to `main` and pull requests. `.github/workflows/instrumented-tests.yml` also runs the connected tests and uploads their reports. When a release keystore is configured the build workflow also produces a signed release APK; setup and verification steps are in `docs/RELEASE_SIGNING.md`. The keystore secrets are not configured yet, so only the debug APK is produced today.
 
 ## Open in VS Code
 1. Extract the ZIP.
@@ -98,7 +91,7 @@ Inspected machine (Windows, December 2026):
 | platform-tools (adb) | Present; no devices attached | optional device/emulator |
 | emulator | Not installed | optional |
 
-Building on this machine is blocked until the JDK, Gradle wrapper, SDK Platform 37, and Build Tools 36.0.0 are installed. The SDK manager is available at `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat`.
+Building on this machine is blocked until the JDK, Gradle wrapper, SDK Platform 37, and Build Tools 36.0.0 are installed. The SDK manager is available at `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat`. While the local toolchain is incomplete, GitHub Actions is the working build and test path for this repository.
 
 ## Suggested first Kilo Code task
 
