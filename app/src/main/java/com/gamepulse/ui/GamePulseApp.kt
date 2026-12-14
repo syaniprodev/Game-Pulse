@@ -43,7 +43,6 @@ import com.gamepulse.ui.components.AmbientBackground
 import com.gamepulse.ui.components.AppHeader
 import com.gamepulse.ui.components.HoYoLabSyncDependencies
 import com.gamepulse.ui.components.MorphingPillNavigation
-import com.gamepulse.ui.components.WuwaSyncDependencies
 import com.gamepulse.ui.model.GameAccent
 import com.gamepulse.ui.model.GlassMode
 import com.gamepulse.ui.model.ThemeMode
@@ -118,8 +117,15 @@ fun GamePulseApp() {
     val hoYoLab = remember(viewModel.hoYoLabStore, viewModel.hoYoLabProvider) {
         HoYoLabSyncDependencies(viewModel.hoYoLabStore, viewModel.hoYoLabProvider)
     }
-    val wuwa = remember(viewModel.wuwaStore, viewModel.wuwaProvider) {
-        WuwaSyncDependencies(viewModel.wuwaStore, viewModel.wuwaProvider)
+    val genshinProviders = remember {
+        ProviderStatusCatalog.forGame(Game.GENSHIN).filter {
+            it.sourceId != ProviderStatusCatalog.SCREENSHOT_OCR_SOURCE_ID
+        }
+    }
+    val wuwaProviders = remember {
+        ProviderStatusCatalog.forGame(Game.WUTHERING_WAVES).filter {
+            it.sourceId == ProviderStatusCatalog.MANUAL_SOURCE_ID
+        }
     }
 
     MaterialTheme(colorScheme = gamePulseColorScheme(darkTheme)) {
@@ -167,7 +173,7 @@ fun GamePulseApp() {
                             title = "Genshin Impact",
                             subtitle = "Original Resin",
                             rate = "+1 Resin setiap 8 menit",
-                            providers = ProviderStatusCatalog.forGame(Game.GENSHIN),
+                            providers = genshinProviders,
                             accent = accentMap.accentFor("Genshin"),
                             glassMode = glassMode,
                             textColor = colors.text,
@@ -175,11 +181,7 @@ fun GamePulseApp() {
                             onSaveValue = { value ->
                                 viewModel.saveResourceValue(GameMechanics.GenshinResin, value)
                             },
-                            onSaveScreenshotValue = { value ->
-                                viewModel.saveScreenshotValue(GameMechanics.GenshinResin, value)
-                            },
-                            hoYoLab = hoYoLab,
-                            ocrEngine = viewModel.ocrEngine
+                            hoYoLab = hoYoLab
                         )
                         AppTab.WUWA -> ResourceDetailScreen(
                             config = GameMechanics.WuwaWaveplate,
@@ -189,20 +191,15 @@ fun GamePulseApp() {
                             title = "Wuthering Waves",
                             subtitle = "Waveplate",
                             rate = "+1 Waveplate setiap 6 menit",
-                            extra = "Waveplate Crystal dari launcher belum disimpan: cap dan mekanismenya belum terverifikasi.",
-                            providers = ProviderStatusCatalog.forGame(Game.WUTHERING_WAVES),
+                            extra = "Waveplate Crystal belum didukung: cap dan mekanismenya belum terverifikasi.",
+                            providers = wuwaProviders,
                             accent = accentMap.accentFor("WuWa"),
                             glassMode = glassMode,
                             textColor = colors.text,
                             subColor = colors.sub,
-                            wuwa = wuwa,
                             onSaveValue = { value ->
                                 viewModel.saveResourceValue(GameMechanics.WuwaWaveplate, value)
-                            },
-                            onSaveScreenshotValue = { value ->
-                                viewModel.saveScreenshotValue(GameMechanics.WuwaWaveplate, value)
-                            },
-                            ocrEngine = viewModel.ocrEngine
+                            }
                         )
                         AppTab.CLASH -> ClashScreen(
                             village = clashVillage,

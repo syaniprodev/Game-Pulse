@@ -1,6 +1,8 @@
 # Screenshot Import (OCR)
 
-Status: optional local input implemented for Genshin Resin and WuWa Waveplate.
+Status: implemented for Genshin Resin and WuWa Waveplate, but **currently hidden
+from the UI** (December 2026). The code and tests are retained; the Genshin screen
+offers HoYoLAB sync plus manual entry, and the WuWa screen is manual-only.
 Classification: **Experimental**. A parsed value is never saved without the user
 confirming it first.
 
@@ -18,6 +20,9 @@ Reviewed: 2026-12-13. Related register: `docs/DATA_SOURCES.md`.
 
 ## 2. Flow
 
+The flow below describes the retained implementation. `ScreenshotImportCard` is
+currently not wired into any screen.
+
 1. The user taps **Pilih gambar**. The Android photo picker opens through
    `ActivityResultContracts.PickVisualMedia`; no storage permission is requested.
 2. The selected image is read locally and passed to on-device ML Kit text
@@ -27,8 +32,8 @@ Reviewed: 2026-12-13. Related register: `docs/DATA_SOURCES.md`.
    taps **Simpan**; only then is a `ResourceSnapshot` written.
 5. The saved snapshot uses `sourceId = "screenshot-ocr"`, `SyncStatus.MANUAL`, the
    device clock as `observedAt`, and the locally configured maximum (not a
-   number read from the screenshot). The source is listed as an experimental
-   provider on the Genshin and WuWa screens.
+   number read from the screenshot). The source is registered as an experimental
+   provider in `ProviderStatusCatalog`, but the screens currently filter it out.
 
 ## 3. Parser rules
 

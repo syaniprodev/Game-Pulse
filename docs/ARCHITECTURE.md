@@ -75,7 +75,7 @@ Create packages only when implementation reaches the relevant phase; avoid empty
 ## Providers and source freshness (Phase 5)
 
 - `ManualResourceProvider` is the enabled adapter for Genshin Resin and WuWa Waveplate. It centralizes `sourceId = "manual"`, `SyncStatus.MANUAL`, and the clock-based `observedAt` timestamp before calling `ResourceRepository.save`.
-- `ProviderStatusCatalog` is the single source of provider classification and availability shown in the Genshin and WuWa screens. HoYoLAB and the Kuro launcher are listed as credential-required; no endpoint or payload is implemented from partial documentation.
+- `ProviderStatusCatalog` is the single source of provider classification and availability. The Genshin screen currently shows manual input plus HoYoLAB; the WuWa screen shows manual input only. The Kuro launcher and screenshot OCR entries stay registered but are filtered out of those screens (December 2026).
 - `SourceFreshness` derives snapshot age from `observedAt` and relabels only `SYNCED` snapshots as `STALE` after one hour. Manual, offline, and unknown statuses keep their stored meaning. The one-hour window is a display policy, not a data-validity rule.
 
 ## HoYoLAB provider (Genshin, user-triggered)
@@ -92,7 +92,7 @@ Create packages only when implementation reaches the relevant phase; avoid empty
 - `data/ocr/OcrEngine` is the OCR contract (`suspend fun recognize(uri): OcrResult`); `MlKitOcrEngine` is the Android implementation using the bundled ML Kit Latin model. The image URI is read locally and never uploaded or persisted.
 - `data/ocr/ScreenshotValueParser` is pure Kotlin: it requires a visible resource label, prefers `current/max`, strips time and percentage tokens, skips ambiguous lines, and rejects values above the configured maximum. It has JVM unit tests and no Android dependency.
 - `data/provider/ScreenshotResourceProvider` stores a confirmed value with `sourceId = "screenshot-ocr"` and `SyncStatus.MANUAL`, because the value is user-confirmed rather than provider-synced. The configured maximum is used, not a number read from the image.
-- `GamePulseViewModel` owns the OCR engine and the screenshot provider, and passes them to `ResourceDetailScreen`. The Compose card in `ui/components/ScreenshotImportCard.kt` uses the photo picker, shows every candidate with its raw OCR line, and calls the provider only after an explicit **Simpan** tap. No image or OCR text is written to Room or logs.
+- `GamePulseViewModel` still owns the OCR engine and the screenshot provider, but the Compose card in `ui/components/ScreenshotImportCard.kt` is currently not wired into any screen. The card uses the photo picker, shows every candidate with its raw OCR line, and calls the provider only after an explicit **Simpan** tap. No image or OCR text is written to Room or logs.
 - Design, privacy, and limitations: `docs/SCREENSHOT_IMPORT.md`.
 
 ## Notification engine (Phase 4)
