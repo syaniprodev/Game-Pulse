@@ -2,7 +2,7 @@ name: Instrumented Tests
 
 on:
   push:
-    branches: [main, 'fix-fase-*', 'build/wrapper-release-ci']
+    branches: [main, 'fix-fase-*']
   pull_request:
   workflow_dispatch:
 

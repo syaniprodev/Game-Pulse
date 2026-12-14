@@ -38,7 +38,7 @@ jobs:
         working-directory: app/build/outputs/apk
         shell: bash
         run: |
-          stat -c '- `%n` %s bytes' debug/*.apk release/*-unsigned.apk | tee -a "$GITHUB_STEP_SUMMARY"
+          stat -c '* `%n` %s bytes' debug/*.apk release/*-unsigned.apk | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -110,7 +110,7 @@ jobs:
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
             --out app-release.apk app-release-unsigned.apk
           "$signer" verify app-release.apk
-          stat -c '- Signed release `%n` %s bytes' app-release.apk | tee -a "$GITHUB_STEP_SUMMARY"
+          stat -c '* Signed release `%n` %s bytes' app-release.apk | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload signed release APK
         if: env.CAN_SIGN == 'true'
