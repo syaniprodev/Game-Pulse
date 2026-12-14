@@ -1,6 +1,6 @@
 # Release Signing
 
-The Gradle signing config and the `Build APK` workflow already support a signed release APK. What is missing is the release keystore and the four repository secrets: this repository does not contain a keystore, and the current environment cannot read or set GitHub secrets. Until those exist, CI produces the debug APK only and skips the release steps.
+`Build APK` produces a debug APK and an unsigned release APK without signing secrets. A separate job can sign the release APK on pushes to `main` once the repository owner configures all four secrets.
 
 ## 1. Create the keystore (once, outside the repository)
 
@@ -54,22 +54,16 @@ gh secret set KEY_PASSWORD --repo syaniprodev/Game-Pulse
 
 `.github/workflows/build-apk.yml`:
 
-1. `HAS_RELEASE_KEYSTORE` is true only when `KEYSTORE_BASE64` is non-empty.
-2. The keystore is decoded to `$RUNNER_TEMP/release.keystore`.
-3. `gradle :app:assembleRelease` runs with `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` in the environment; `app/build.gradle.kts` creates the `release` signing config only when all four are present.
-4. The signed APK is uploaded as the `gamepulse-release-apk` artifact.
+1. Pull requests, manual runs and pushes to `main` build `gamepulse-debug-apk` and `gamepulse-release-unsigned-apk`. The job summary lists each APK's size in bytes before artifact compression. The unsigned APK needs a signature before installation.
+2. Only a successful build on a push to `syaniprodev/Game-Pulse`'s `main` branch can start signing. If any secret is missing, the signing steps are skipped.
+3. A fresh runner downloads the unsigned APK from the same run. Only the signing step receives the secret values. It decodes the keystore in `$RUNNER_TEMP`, signs and verifies with `apksigner`, records the signed APK size and removes the keystore on exit.
+4. The verified APK is uploaded as `gamepulse-release-apk`.
 
-Without the secrets, `assembleRelease` would produce an unsigned APK and the workflow skips that step entirely.
+Local Gradle signing remains available with `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` set. CI keeps these values out of Gradle.
 
 ## 5. Verify the artifact
 
-Download `gamepulse-release-apk` from the workflow run, then:
-
-```powershell
-keytool -printcert -jarfile app-release.apk
-```
-
-or, with Android build tools:
+Extract `gamepulse-release-apk` from the workflow run and verify it with Android Build Tools.
 
 ```powershell
 apksigner verify --print-certs app-release.apk

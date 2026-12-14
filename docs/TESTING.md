@@ -1,5 +1,16 @@
 # Testing Strategy
 
+## Build checks
+
+Use the checked-in Gradle 9.6.0 wrapper with JDK 17 and Android SDK platform 37.1. On Windows use `.\gradlew.bat` in place of `./gradlew`.
+
+```bash
+./gradlew :app:assembleDebug :app:assembleRelease
+./gradlew :app:testDebugUnitTest :app:lintDebug --continue
+```
+
+`Build APK` uploads unit test and lint reports even on failure. Compare the APK byte counts in the job summary across runs for the same variant and signing state. The artifact download size includes ZIP compression. See [Release Signing](RELEASE_SIGNING.md) for the signing conditions.
+
 ## Unit tests
 - Resin ETA / threshold ETA / cap handling.
 - Waveplate ETA / threshold ETA.
@@ -60,5 +71,6 @@ Compose UI:
 - `UpgradeTimerCardTest`: category, item name and remaining time render; correction and
   delete actions are reachable and at least 48 dp tall.
 
-Run with `gradle :app:connectedDebugAndroidTest` on a device or emulator. CI runs it
-on an API 34 emulator (`.github/workflows/instrumented-tests.yml`).
+Run with `./gradlew :app:connectedDebugAndroidTest` on a device or emulator. Only
+`Instrumented Tests` runs the API 34 emulator in CI and uploads the available HTML
+and XML results as `connected-test-reports`, including on failure.
