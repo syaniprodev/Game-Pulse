@@ -54,16 +54,16 @@ gh secret set KEY_PASSWORD --repo syaniprodev/Game-Pulse
 
 `.github/workflows/build-apk.yml`:
 
-1. Pull requests, manual runs and pushes to `main` build `gamepulse-debug-apk` and `gamepulse-release-unsigned-apk`. The job summary lists each APK's size in bytes before artifact compression. The unsigned APK needs a signature before installation.
+1. Pull requests, manual runs and pushes to `main` build the universal `gamepulse-debug-apk` and `gamepulse-release-arm64-v8a-unsigned-apk`. CI checks that the release APK contains native libraries only for `arm64-v8a`. The job summary lists each APK's size in bytes before artifact compression. The unsigned APK needs a signature before installation.
 2. Only a successful build on a push to `syaniprodev/Game-Pulse`'s `main` branch can start signing. If any secret is missing, the signing steps are skipped.
 3. A fresh runner downloads the unsigned APK from the same run. Only the signing step receives the secret values. It decodes the keystore in `$RUNNER_TEMP`, signs and verifies with `apksigner`, records the signed APK size and removes the keystore on exit.
-4. The verified APK is uploaded as `gamepulse-release-apk`.
+4. The verified APK is uploaded as `gamepulse-release-arm64-v8a-apk`.
 
 Local Gradle signing remains available with `KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` set. CI keeps these values out of Gradle.
 
 ## 5. Verify the artifact
 
-Extract `gamepulse-release-apk` from the workflow run and verify it with Android Build Tools.
+Extract `gamepulse-release-arm64-v8a-apk` from the workflow run and verify it with Android Build Tools.
 
 ```powershell
 apksigner verify --print-certs app-release.apk

@@ -34,10 +34,13 @@ jobs:
       - name: Build debug and unsigned release APKs
         run: ./gradlew :app:assembleDebug :app:assembleRelease --stacktrace
 
-      - name: Measure APKs before upload
+      - name: Verify release ABI and measure APKs before upload
         working-directory: app/build/outputs/apk
         shell: bash
         run: |
+          abis=$(unzip -Z1 release/app-release-unsigned.apk | awk -F/ '/^lib\/[^/]+\/.*\.so$/ {print $2}' | sort -u)
+          echo "Release ABIs: $abis"
+          test "$abis" = arm64-v8a
           stat -c '* `%n` %s bytes' debug/*.apk release/*-unsigned.apk | tee -a "$GITHUB_STEP_SUMMARY"
           for apk in debug/*.apk release/*-unsigned.apk; do
             unzip -lv "$apk" | awk -v apk="$apk" '
@@ -59,7 +62,7 @@ jobs:
       - name: Upload unsigned release APK
         uses: actions/upload-artifact@v4
         with:
-          name: gamepulse-release-unsigned-apk
+          name: gamepulse-release-arm64-v8a-unsigned-apk
           path: app/build/outputs/apk/release/*-unsigned.apk
           if-no-files-found: error
 
@@ -94,7 +97,7 @@ jobs:
         if: env.CAN_SIGN == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: gamepulse-release-unsigned-apk
+          name: gamepulse-release-arm64-v8a-unsigned-apk
 
       - name: Install Android signing tools
         if: env.CAN_SIGN == 'true'
@@ -125,6 +128,6 @@ jobs:
         if: env.CAN_SIGN == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: gamepulse-release-apk
+          name: gamepulse-release-arm64-v8a-apk
           path: app-release.apk
           if-no-files-found: error
