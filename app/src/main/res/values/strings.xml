@@ -9,7 +9,7 @@
     <string name="entry_blank">Isi nilai terlebih dahulu.</string>
     <string name="entry_not_number">Masukkan angka bulat.</string>
     <!-- Keep interpolated numbers in their original decimal form across locales. -->
-    <string name="entry_out_of_range">Nilai harus antara %1$s dan %2$s.</string>
+    <string name="entry_out_of_range">Nilai harus antara %1$d dan %2$d.</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_subtitle">Personalize your GamePulse</string>
@@ -35,7 +35,7 @@
     <string name="settings_restore">Restore</string>
     <string name="settings_restore_title">Restore backup?</string>
     <string name="settings_restore_description">Data backup digabungkan dengan data lokal. Snapshot dan timer dengan kunci sama ditimpa, dan pengaturan tampilan diganti.</string>
-    <string name="settings_restore_success">Restore selesai: %1$s snapshot, %2$s timer.</string>
+    <string name="settings_restore_success">Restore selesai: %1$d snapshot, %2$d timer.</string>
     <string name="settings_restore_failed">Restore gagal: %1$s</string>
     <string name="settings_accents">Game accent colors</string>
     <string name="settings_accents_description">Adaptive per game. Kamu bisa mengganti warna primer dan sekunder.</string>
@@ -115,10 +115,10 @@
     <string name="hoyolab_server">Server</string>
     <string name="hoyolab_invalid_cookie">Cookie harus berisi ltuid dan ltoken.</string>
     <string name="hoyolab_invalid_uid">UID harus 8-10 digit.</string>
-    <string name="hoyolab_synced">Sync berhasil: %1$s/%2$s Resin.</string>
+    <string name="hoyolab_synced">Sync berhasil: %1$d/%2$d Resin.</string>
     <string name="hoyolab_deleted">Kredensial HoYoLAB dihapus.</string>
-    <string name="hoyolab_expired">Sesi HoYoLAB kedaluwarsa (kode %1$s). Tempel cookie baru.</string>
-    <string name="hoyolab_rejected">HoYoLAB menolak permintaan (kode %1$s): %2$s</string>
+    <string name="hoyolab_expired">Sesi HoYoLAB kedaluwarsa (kode %1$d). Tempel cookie baru.</string>
+    <string name="hoyolab_rejected">HoYoLAB menolak permintaan (kode %1$d): %2$s</string>
     <string name="hoyolab_malformed">Respons HoYoLAB tidak dikenali: %1$s</string>
     <string name="wuwa_title">Kuro launcher sync</string>
     <string name="wuwa_description">Endpoint tidak resmi. oauthCode disimpan terenkripsi di perangkat ini dan hanya dikirim ke server launcher Kuro.</string>
@@ -128,11 +128,11 @@
     <string name="wuwa_region">Region</string>
     <string name="wuwa_invalid_oauth">oauthCode tidak valid.</string>
     <string name="wuwa_invalid_uid">UID harus berupa angka.</string>
-    <string name="wuwa_synced">Sync berhasil: %1$s/%2$s Waveplate.</string>
+    <string name="wuwa_synced">Sync berhasil: %1$d/%2$d Waveplate.</string>
     <string name="wuwa_deleted">Kredensial Kuro dihapus.</string>
-    <string name="wuwa_invalid_token">Token launcher tidak valid (kode %1$s). Ambil oauthCode baru dari launcher PC.</string>
-    <string name="wuwa_rejected">Server Kuro menolak permintaan (kode %1$s): %2$s</string>
-    <string name="wuwa_retrying">Server Kuro sedang menyiapkan data (kode %1$s). Coba lagi.</string>
+    <string name="wuwa_invalid_token">Token launcher tidak valid (kode %1$d). Ambil oauthCode baru dari launcher PC.</string>
+    <string name="wuwa_rejected">Server Kuro menolak permintaan (kode %1$d): %2$s</string>
+    <string name="wuwa_retrying">Server Kuro sedang menyiapkan data (kode %1$d). Coba lagi.</string>
     <string name="wuwa_rate_limited">Permintaan dibatasi (HTTP 429). Tunggu lalu coba lagi.</string>
     <string name="wuwa_malformed">Respons Kuro tidak dikenali: %1$s</string>
 
@@ -186,7 +186,7 @@
         <item quantity="one">%1$s timer</item>
         <item quantity="other">%1$s timer</item>
     </plurals>
-    <string name="clash_import_unknown_item">Data #%1$s</string>
+    <string name="clash_import_unknown_item">Data #%1$d</string>
     <string name="clash_import_more_items">%1$s +%2$s</string>
     <string name="clash_import_missing_village">Pilih Home Village atau Builder Base untuk setiap bagian timer.</string>
     <string name="clash_import_wrong_village">Bagian %1$s: %2$s hanya ada di %3$s.</string>
