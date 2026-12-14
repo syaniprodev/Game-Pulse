@@ -2,7 +2,7 @@
 
 ## Build checks
 
-Use the checked-in Gradle 9.6.0 wrapper with JDK 17 and Android SDK platform 37.1. On Windows use `.\gradlew.bat` in place of `./gradlew`.
+Use the checked-in Gradle 9.6.0 wrapper with JDK 21 and Android SDK platform 37.1. Robolectric requires Java 21 for SDK 36. On Windows use `.\gradlew.bat` in place of `./gradlew`.
 
 ```bash
 ./gradlew :app:assembleDebug :app:assembleRelease

@@ -55,7 +55,7 @@ Open [GitHub Actions](https://github.com/syaniprodev/Game-Pulse/actions) to chec
 [Build 49218429611](https://github.com/syaniprodev/Game-Pulse/actions/runs/49218429611) at `f03c9e2` passed the debug build, unit tests and emulator tests. The extracted debug APK was 59,060,355 bytes (59.06 MB). Its download ZIP was 34,532,724 bytes. The signed release step was skipped. Measure each release APK directly and compare builds with the same supported ABIs. Installed storage usage varies by device.
 
 ## Open in VS Code
-1. Open the checkout root in VS Code. Configure JDK 17 and point `ANDROID_HOME` at the Android SDK.
+1. Open the checkout root in VS Code. Configure JDK 21 for the SDK 36 Robolectric tests and point `ANDROID_HOME` at the Android SDK.
 2. Install `platforms;android-37.1`, `build-tools;36.0.0` and `platform-tools` with the Android SDK Manager.
 3. Run the checks below from the project root. Use `./gradlew` on Linux or macOS and `.\gradlew.bat` on Windows. For a checkout missing the wrapper scripts or JAR, use an installed Gradle 9.6.0 with `gradle` in place of the wrapper.
 
