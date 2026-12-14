@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main, 'build/wrapper-release-ci']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
