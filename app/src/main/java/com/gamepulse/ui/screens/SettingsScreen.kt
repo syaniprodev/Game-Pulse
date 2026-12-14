@@ -33,10 +33,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gamepulse.R
 import com.gamepulse.data.GAME_NAMES
 import com.gamepulse.data.backup.BackupRestoreResult
 import com.gamepulse.ui.components.AccentEditor
@@ -66,6 +69,7 @@ fun SettingsScreen(
     subColor: Color
 ) {
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
     var backupBusy by remember { mutableStateOf(false) }
     var backupMessage by remember { mutableStateOf<String?>(null) }
     var pendingRestore by remember { mutableStateOf<Uri?>(null) }
@@ -77,8 +81,13 @@ fun SettingsScreen(
             backupMessage = null
             scope.launch {
                 backupMessage = onExportBackup(uri).fold(
-                    onSuccess = { "Backup tersimpan ke file yang dipilih." },
-                    onFailure = { "Backup gagal: ${it.message ?: "tidak diketahui"}" }
+                    onSuccess = { resources.getString(R.string.settings_backup_saved) },
+                    onFailure = {
+                        resources.getString(
+                            R.string.settings_backup_failed,
+                            it.message ?: resources.getString(R.string.error_unknown)
+                        )
+                    }
                 )
                 backupBusy = false
             }
@@ -90,8 +99,8 @@ fun SettingsScreen(
     LazyColumn(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item {
             ScreenHeader(
-                title = "Settings",
-                subtitle = "Personalize your GamePulse",
+                title = stringResource(R.string.settings_title),
+                subtitle = stringResource(R.string.settings_subtitle),
                 textColor = textColor,
                 subColor = subColor
             )
@@ -103,12 +112,12 @@ fun SettingsScreen(
                 Modifier.fillMaxWidth()
             ) {
                 Text(
-                    "Liquid Glass intensity",
+                    stringResource(R.string.settings_glass_title),
                     color = textColor,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp
                 )
-                Text("Pilih kekuatan efek visual aplikasi", color = subColor, fontSize = 11.sp)
+                Text(stringResource(R.string.settings_glass_description), color = subColor, fontSize = 11.sp)
                 Spacer(Modifier.height(12.dp))
                 GlassMode.entries.forEach { option ->
                     val active = option == glassMode
@@ -134,16 +143,16 @@ fun SettingsScreen(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                option.title,
+                                stringResource(option.titleRes),
                                 color = textColor,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp
                             )
-                            Text(option.subtitle, color = subColor, fontSize = 11.sp)
+                            Text(stringResource(option.subtitleRes), color = subColor, fontSize = 11.sp)
                         }
                         if (active) {
                             Text(
-                                "âœ“",
+                                stringResource(R.string.settings_glass_selected),
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
                             )
@@ -158,14 +167,14 @@ fun SettingsScreen(
                 GameAccent(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary),
                 Modifier.fillMaxWidth()
             ) {
-                Text("Appearance", color = textColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text("Ikuti sistem atau pilih tema sendiri", color = subColor, fontSize = 11.sp)
+                Text(stringResource(R.string.settings_appearance), color = textColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(stringResource(R.string.settings_appearance_description), color = subColor, fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))
                 GameSegmentedControl(
                     options = ThemeMode.entries,
                     selected = themeMode,
                     onSelect = onThemeMode,
-                    label = { it.label },
+                    label = { resources.getString(it.labelRes) },
                     accent = MaterialTheme.colorScheme.primary,
                     textColor = textColor
                 )
@@ -180,9 +189,9 @@ fun SettingsScreen(
                 GameAccent(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary),
                 Modifier.fillMaxWidth()
             ) {
-                Text("Backup & restore", color = textColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(stringResource(R.string.settings_backup_title), color = textColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(
-                    "Simpan data lokal ke file JSON atau pulihkan dari backup.",
+                    stringResource(R.string.settings_backup_description),
                     color = subColor,
                     fontSize = 11.sp
                 )
@@ -194,14 +203,14 @@ fun SettingsScreen(
                             .minTouchTarget(),
                         onClick = { exportLauncher.launch("gamepulse-backup-${LocalDate.now()}.json") },
                         enabled = !backupBusy
-                    ) { Text("Backup") }
+                    ) { Text(stringResource(R.string.settings_backup)) }
                     TextButton(
                         modifier = Modifier
                             .weight(1f)
                             .minTouchTarget(),
                         onClick = { importLauncher.launch(arrayOf("application/json")) },
                         enabled = !backupBusy
-                    ) { Text("Restore") }
+                    ) { Text(stringResource(R.string.settings_restore)) }
                 }
                 backupMessage?.let {
                     Spacer(Modifier.height(6.dp))
@@ -212,13 +221,13 @@ fun SettingsScreen(
         item {
             Column {
                 Text(
-                    "Game accent colors",
+                    stringResource(R.string.settings_accents),
                     color = textColor,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
                 )
                 Text(
-                    "Adaptive per game. Kamu bisa mengganti warna primer dan sekunder.",
+                    stringResource(R.string.settings_accents_description),
                     color = subColor,
                     fontSize = 11.sp
                 )
@@ -235,25 +244,21 @@ fun SettingsScreen(
                 GameAccent(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary),
                 Modifier.fillMaxWidth()
             ) {
-                Text("Performance", color = textColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(stringResource(R.string.settings_performance), color = textColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(
-                    "Lite Mode akan mengurangi ambient glow dan efek blur non-esensial. Pengaturan ini akan ditambahkan setelah profil visual stabil.",
+                    stringResource(R.string.settings_performance_description),
                     color = subColor,
                     fontSize = 11.sp
                 )
             }
         }
-        item { Text("Preferences are saved automatically.", color = subColor, fontSize = 10.sp) }
+        item { Text(stringResource(R.string.settings_autosave), color = subColor, fontSize = 10.sp) }
     }
     pendingRestore?.let { uri ->
         AlertDialog(
             onDismissRequest = { if (!backupBusy) pendingRestore = null },
-            title = { Text("Restore backup?") },
-            text = {
-                Text(
-                    "Data backup digabungkan dengan data lokal. Snapshot dan timer dengan kunci sama ditimpa, dan pengaturan tampilan diganti."
-                )
-            },
+            title = { Text(stringResource(R.string.settings_restore_title)) },
+            text = { Text(stringResource(R.string.settings_restore_description)) },
             confirmButton = {
                 TextButton(
                     modifier = Modifier.minTouchTarget(),
@@ -264,20 +269,27 @@ fun SettingsScreen(
                         backupMessage = null
                         scope.launch {
                             backupMessage = onRestoreBackup(uri).fold(
-                                onSuccess = { "Restore selesai: ${it.snapshots} snapshot, ${it.timers} timer." },
-                                onFailure = { "Restore gagal: ${it.message ?: "tidak diketahui"}" }
+                                onSuccess = {
+                                    resources.getString(R.string.settings_restore_success, it.snapshots, it.timers)
+                                },
+                                onFailure = {
+                                    resources.getString(
+                                        R.string.settings_restore_failed,
+                                        it.message ?: resources.getString(R.string.error_unknown)
+                                    )
+                                }
                             )
                             backupBusy = false
                         }
                     }
-                ) { Text("Restore") }
+                ) { Text(stringResource(R.string.settings_restore)) }
             },
             dismissButton = {
                 TextButton(
                     modifier = Modifier.minTouchTarget(),
                     enabled = !backupBusy,
                     onClick = { pendingRestore = null }
-                ) { Text("Batal") }
+                ) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }
