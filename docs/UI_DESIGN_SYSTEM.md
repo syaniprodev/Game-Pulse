@@ -18,7 +18,7 @@ ColorOS 17-inspired Living Flow + Liquid Glass + gaming dashboard. Clean data hi
 ### Typography
 - Page heading: 22–26sp, semibold/bold.
 - Card title: 14–16sp, semibold.
-- Primary countdown: 26–36sp, light/regular, tabular numerals.
+- Home countdowns use monospace tabular numerals (`tnum`) at 24sp for resources and 16sp for the next Clash finish.
 - Supporting labels: 10–12sp; do not go below readable accessibility sizes.
 
 ### Glass modes
@@ -39,11 +39,20 @@ Do not blur card text. Do not simulate backdrop blur by applying blur to the ent
 Five destinations: Home, Genshin, WuWa, Clash, Settings.
 Inactive tabs show icon only. Active tab expands to show label. Use a floating dark/light glass pill, subtle active background, and spring width transition. Ensure smaller screens can fit the pill without clipping.
 
+## Home overview
+The 6dp amber dot and `Lokal` label identify the local dashboard. Each resource card shows its own source, observation time and effective status, including `STALE` or `OFFLINE` when known.
+
+- Resin and Waveplate rings show the estimated current value against the stored maximum. The countdown can wrap below the ring on narrow screens. TalkBack exposes the value and progress without announcing every tick.
+- Empty cards prompt for input and open the matching monitor. A separate Waveplate Crystal observation appears only when saved, with its own value, source, status and timestamp. No Crystal regeneration is assumed.
+- Clash counts active timers separately for Home Village and Builder Base. The earliest active finish across both villages shows the item, village, remaining time, finish time, source, update time and any import time. Completed, invalid and unassigned timers are excluded. Builder availability is unknown.
+- `Buka monitor Clash` remains available for import and manual entry even when no timer is active.
+
 ## Component inventory
 - `GlassCard`
 - `AmbientBackground`
-- `ResourceProgressRing`
-- `ResourceSummaryCard`
+- `ResourceRing`
+- `ResourceCard`
+- `SmallMetric`
 - `UpgradeProgressCard`
 - `MorphingPillNavigation`
 - `VillageSegmentedControl`
