@@ -23,7 +23,7 @@ Use the checked-in Gradle 9.6.0 wrapper with JDK 17 and Android SDK platform 37.
 - Manual entry validation (blank, non-numeric, out-of-range resource values, timer minutes, item names).
 - Duration formatting for countdowns.
 - Entity / domain mapping round trips and corrupt-row dropping.
-- Import parser fixtures for every supported schema version. The current structural v1 fixture is synthetic because no real Clash export fixture exists yet.
+- Check parser changes against the sanitized village export in `app/src/test/resources/coc/export_2026_12_v1.json` and synthetic cases for invalid fields and unsupported formats.
 - Backup codec round trip, version/format rejection, duplicate-key rejection, invalid accent HEX, unknown enum values, and category/village mismatch.
 - Clash structural parser: section grouping, export timestamp, timer mapping, catalog names, section-based village/category, duplicate data-ID naming, malformed JSON, missing `data`, invalid field types, empty/inactive entries, and unknown entry fields.
 - Upgrade timer village/category invariants, including Pet House only in Home Village.

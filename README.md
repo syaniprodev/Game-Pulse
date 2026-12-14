@@ -1,11 +1,10 @@
 # GamePulse
 
-Android-native game resource and upgrade monitor. This repository is a **starter project** for VS Code + Kilo Code.
+GamePulse is an offline-first Android monitor for Genshin Impact Resin, Wuthering Waves Waveplate and Clash of Clans upgrades. Start with manual entry on a game tab. Clash also accepts village exports. Re-import after starting or accelerating an upgrade.
 
 ## Included
 - Native Kotlin + Jetpack Compose app shell.
 - Five-page morphing pill navigation.
-- Demo dashboard cards for Genshin, WuWa, and Clash of Clans.
 - Runtime Liquid Glass modes: Minimal / Balance / Full (Balance default).
 - Dark/light theme switch.
 - Independent adaptive primary/secondary accent customization for each game.
@@ -20,8 +19,7 @@ Android-native game resource and upgrade monitor. This repository is a **starter
 - Kilo Code instructions and staged roadmap.
 
 ## Important current limitations
-- Home dashboard numbers are still mock/demo values and are labeled accordingly.
-- Manual values saved from the Genshin, WuWa, and Clash screens persist locally in Room.
+- Use the game tabs to check saved values. Cards labeled `DEMO` contain examples. Room keeps the latest local data when offline or when a refresh fails.
 - HoYoLAB sync is implemented but unofficial: it uses the private daily-note endpoint with the user's own cookie, the DS signature profile is unconfirmed, and there is no background sync. See `docs/HOYOLAB_SYNC.md`.
 - WuWa launcher sync is implemented but unofficial and currently not exposed in the UI: it uses the undocumented PC launcher widget endpoint with a user-supplied `oauthCode`, UID, and region. Kuro does not document the API. See `docs/WUWA_SYNC.md`.
 - Screenshot OCR is implemented but currently not exposed in the UI: it uses the bundled ML Kit Latin model on-device and a conservative parser that requires a visible resource label. The image is never uploaded or saved, and nothing would be stored without confirmation. Exact in-game layouts are unverified. See `docs/SCREENSHOT_IMPORT.md`.
@@ -29,7 +27,7 @@ Android-native game resource and upgrade monitor. This repository is a **starter
 - Clash of Clans: no OCR or live game API integration; timers come only from the in-game export snapshot and manual entry.
 - Notification reminders are scheduled from locally stored timestamps with AlarmManager. Exact timing depends on the exact-alarm permission; without it alarms fall back to inexact delivery and may be delayed by Doze or OEM battery management. See `docs/BATTERY_TESTING.md` for the device checklist; a physical-device pass is still pending.
 
-Implement the remaining phases in `PLAN.md`.
+See [release checks and remaining work](PLAN.md).
 
 ## Permissions
 | Permission | Why |
@@ -37,7 +35,7 @@ Implement the remaining phases in `PLAN.md`.
 | `POST_NOTIFICATIONS` | Resource threshold and upgrade completion reminders (Android 13+; requested at runtime). |
 | `SCHEDULE_EXACT_ALARM` | Exact reminder timing on Android 12+. Without it the app uses inexact alarms. |
 | `RECEIVE_BOOT_COMPLETED` | Rebuild alarms after reboot; time and timezone changes also trigger rescheduling. |
-| `INTERNET` | HoYoLAB and Kuro launcher sync (user-triggered). Everything else works offline. |
+| `INTERNET` | User-triggered HoYoLAB sync. Manual entry, local timers and imports work offline. |
 
 No game account passwords are collected or stored. A HoYoLAB session cookie can be saved only by the user, is encrypted with a device-bound Android Keystore key, and is excluded from backups.
 
@@ -52,16 +50,21 @@ Android Auto Backup additionally covers the Room database and DataStore preferen
 The app uses no foreground service or continuous background work; reminders are one-shot AlarmManager alarms. Doze and aggressive OEM battery optimization can delay inexact alarms. Users can grant exact-alarm scheduling in system settings for precise timing, and Settings shows whether battery optimization restricts the app with a link to the system list. Instrumented alarm tests run in CI; real-device Doze/OEM checks follow `docs/BATTERY_TESTING.md`.
 
 ## CI and release signing
-`.github/workflows/build-apk.yml` builds the debug APK, runs unit tests and instrumentation tests on an emulator, and uploads the debug APK on pushes to `main` and pull requests. `.github/workflows/instrumented-tests.yml` also runs the connected tests and uploads their reports. When a release keystore is configured the build workflow also produces a signed release APK; setup and verification steps are in `docs/RELEASE_SIGNING.md`. The keystore secrets are not configured yet, so only the debug APK is produced today.
+Open [GitHub Actions](https://github.com/syaniprodev/Game-Pulse/actions) to check the commit, test results and artifacts for a build. For distribution, follow [release signing](docs/RELEASE_SIGNING.md) and verify the certificate on the signed APK. Keep the signing key and passwords outside the repository.
+
+[Build 49218429611](https://github.com/syaniprodev/Game-Pulse/actions/runs/49218429611) at `f03c9e2` passed the debug build, unit tests and emulator tests. The extracted debug APK was 59,060,355 bytes (59.06 MB). Its download ZIP was 34,532,724 bytes. The signed release step was skipped. Measure each release APK directly and compare builds with the same supported ABIs. Installed storage usage varies by device.
 
 ## Open in VS Code
-1. Extract the ZIP.
-2. Open the extracted `GamePulse` folder in VS Code.
-3. Open Kilo Code and ask it to read `AGENTS.md`, `SPEC.md`, `PLAN.md`, and `docs/` before editing.
-4. Ensure JDK 17+ and Android SDK Platform 37 / Build Tools are installed.
-5. The project is configured for AGP 9.5.0 + Gradle 9.6.0. To create the Gradle wrapper scripts/JAR on your machine, run `gradle wrapper --gradle-version 9.6.0 --distribution-type bin` from this folder if a compatible Gradle installation is available. Then use `gradlew.bat :app:assembleDebug` on Windows.
+1. Open the checkout root in VS Code. Configure JDK 17 and point `ANDROID_HOME` at the Android SDK.
+2. Install `platforms;android-37.1`, `build-tools;36.0.0` and `platform-tools` with the Android SDK Manager.
+3. Run the checks below from the project root. Use `./gradlew` on Linux or macOS and `.\gradlew.bat` on Windows. For a checkout missing the wrapper scripts or JAR, use an installed Gradle 9.6.0 with `gradle` in place of the wrapper.
 
-A helper script is provided at `tools/bootstrap-wrapper.ps1` for Windows. It requires a local `gradle` command.
+```sh
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+./gradlew :app:connectedDebugAndroidTest
+```
+
+The second command requires a connected Android device or emulator. Look in `app/build/outputs/apk/debug/` for the debug APK. Follow the [device checklist](docs/BATTERY_TESTING.md) to verify reminders under battery restrictions.
 
 ## Build configuration baseline
 - Android Gradle Plugin: 9.5.0
@@ -72,30 +75,6 @@ A helper script is provided at `tools/bootstrap-wrapper.ps1` for Windows. It req
 - targetSdk: 36
 - minSdk: 26
 - Java compatibility: 17
-
-Check the installed Android Studio / SDK toolchain before changing versions. The starter intentionally does not bundle the Android SDK or Gradle distribution.
-
-## Local environment status (Phase 0 inspection)
-
-Verified against the AGP 9.5 release notes: AGP 9.5 requires Gradle 9.6.0 (minimum and default), JDK 17, SDK Build Tools 36.0.0, and supports at most API level 37. The project baseline above matches those requirements.
-
-Inspected machine (Windows, December 2026):
-
-| Item | Found | Needed for this project |
-|---|---|---|
-| JDK | Not installed (`java` absent, `JAVA_HOME` empty) | JDK 17+ |
-| Gradle | Not installed; no `gradlew`/wrapper JAR in the project | Gradle 9.6.0 (wrapper recommended) |
-| Android SDK | `%LOCALAPPDATA%\Android\Sdk` | — |
-| SDK Platform | `android-34` only | `android-37` (compileSdk 37) |
-| Build Tools | `30.0.3`, `34.0.0` | `36.0.0` |
-| platform-tools (adb) | Present; no devices attached | optional device/emulator |
-| emulator | Not installed | optional |
-
-Building on this machine is blocked until the JDK, Gradle wrapper, SDK Platform 37, and Build Tools 36.0.0 are installed. The SDK manager is available at `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat`. While the local toolchain is incomplete, GitHub Actions is the working build and test path for this repository.
-
-## Suggested first Kilo Code task
-
-> Read AGENTS.md, SPEC.md, PLAN.md, and docs/UI_DESIGN_SYSTEM.md. Inspect the project and my local JDK/Android SDK/Gradle environment. Do not implement game APIs yet. First review the Compose UI shell, fix any build issues, and make Glass modes, per-game color customization, and morphing navigation robust and responsive. Keep all sample values visibly marked DEMO. Report files changed and actual build/test results.
 
 ## Reference
 `design-reference/aw.html` is for design analysis only. Do not embed it into the APK or copy its entire UI. See `docs/UI_DESIGN_SYSTEM.md` for the approved subset.

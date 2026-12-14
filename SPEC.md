@@ -1,6 +1,6 @@
 # GamePulse — Product & Technical Specification
 
-**Status:** Starter specification / implementation baseline  
+**Status:** Product requirements and implementation notes
 **App type:** Android-native companion application  
 **Package:** `com.gamepulse`
 
@@ -194,6 +194,8 @@ Persist absolute timestamps. Remaining time is derived at render/schedule time.
 - Encrypt sensitive provider tokens if a verified integration ever requires them.
 - No gameplay automation, memory modification, packet interception, or anti-cheat bypass.
 
-## 9. Starter limitations
+## 9. Implementation status
 
-The current app screen is a visual prototype. Demo numbers and timers are hardcoded examples marked `DEMO`. No live API, persistent Room storage, persistent DataStore preferences, OCR, CoC import parser, or notification scheduling is connected yet. Those are subsequent implementation phases.
+Room persists resource snapshots and upgrade timers. DataStore persists appearance preferences. Backup and restore use the system file picker. AlarmManager schedules reminders from absolute timestamps. Physical-device delivery under battery restrictions still needs verification.
+
+The Genshin tab supports manual input and user-triggered unofficial HoYoLAB sync. WuWa uses manual input. Screenshot OCR and Kuro sync are hidden. Clash supports manual timers and experimental export snapshots. See [current limitations](README.md#important-current-limitations) for source availability and [the roadmap](PLAN.md) for outstanding checks.
