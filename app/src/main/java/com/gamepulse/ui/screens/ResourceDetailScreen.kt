@@ -21,10 +21,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gamepulse.R
 import com.gamepulse.core.time.formatDuration
 import com.gamepulse.core.validation.ManualEntryResult
 import com.gamepulse.core.validation.ManualEntryValidator
@@ -45,9 +48,9 @@ import com.gamepulse.ui.components.WuwaSyncDependencies
 import com.gamepulse.ui.model.GameAccent
 import com.gamepulse.ui.model.GlassMode
 import com.gamepulse.ui.util.formatTimestamp
+import com.gamepulse.ui.util.labelRes
 import com.gamepulse.ui.util.minTouchTarget
 import com.gamepulse.ui.util.rememberNowTicker
-import com.gamepulse.ui.util.toLabel
 import com.gamepulse.ui.util.toMessage
 import kotlinx.coroutines.launch
 
@@ -76,13 +79,14 @@ fun ResourceDetailScreen(
     var valueText by rememberSaveable(config.game.name, config.resourceType.name) { mutableStateOf("") }
     var inputError by remember { mutableStateOf<com.gamepulse.core.validation.ManualEntryError?>(null) }
     var saveMessage by remember { mutableStateOf<String?>(null) }
-    val errorText = inputError?.toMessage()
+    val resources = LocalResources.current
+    val errorText = inputError?.toMessage(resources)
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item {
             ScreenHeader(
                 title = title,
-                subtitle = "Resource monitor",
+                subtitle = stringResource(R.string.resource_monitor),
                 textColor = textColor,
                 subColor = subColor
             )
@@ -91,16 +95,16 @@ fun ResourceDetailScreen(
             GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     if (snapshot == null) {
-                        StatusBadge("BELUM ADA DATA", subColor)
+                        StatusBadge(stringResource(R.string.resource_no_data), subColor)
                     } else {
-                        StatusBadge(effectiveStatus?.name ?: snapshot.syncStatus.name, accent.primary)
+                        StatusBadge(stringResource((effectiveStatus ?: snapshot.syncStatus).labelRes()), accent.primary)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 ResourceRing(
                     progress = state?.progress ?: 0f,
-                    value = state?.currentValue?.toString() ?: "–",
-                    suffix = "/ ${config.maximum}",
+                    value = state?.currentValue?.toString() ?: stringResource(R.string.resource_empty_value),
+                    suffix = stringResource(R.string.resource_maximum, config.maximum),
                     accent = accent,
                     textColor = textColor,
                     size = 150.dp,
@@ -111,28 +115,33 @@ fun ResourceDetailScreen(
                 Text(rate, color = subColor, fontSize = 12.sp)
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    state?.let { formatDuration(it.secondsToFull) } ?: "--:--:--",
+                    state?.let { formatDuration(it.secondsToFull) } ?: stringResource(R.string.resource_empty_duration),
                     color = accent.primary,
                     fontSize = 34.sp,
                     fontWeight = FontWeight.Light
                 )
-                Text("Estimated time until full", color = subColor, fontSize = 11.sp)
+                Text(stringResource(R.string.resource_time_to_full), color = subColor, fontSize = 11.sp)
                 if (snapshot != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Sumber: ${snapshot.sourceId} · diamati ${formatTimestamp(snapshot.observedAt)} · umur data ${formatDuration(SourceFreshness.age(snapshot, now).seconds)}",
+                        stringResource(
+                            R.string.resource_source_age,
+                            snapshot.sourceId,
+                            formatTimestamp(snapshot.observedAt),
+                            formatDuration(SourceFreshness.age(snapshot, now).seconds)
+                        ),
                         color = subColor,
                         fontSize = 10.sp
                     )
                     Text(
-                        "Nilai dihitung dari timestamp absolut, bukan counter yang dikurangi.",
+                        stringResource(R.string.resource_calculation),
                         color = subColor,
                         fontSize = 10.sp
                     )
                 } else {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Belum ada data tersimpan. Masukkan nilai manual di bawah.",
+                        stringResource(R.string.resource_empty_hint),
                         color = subColor,
                         fontSize = 11.sp
                     )
@@ -143,7 +152,7 @@ fun ResourceDetailScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Status provider",
+                    stringResource(R.string.resource_provider_status),
                     color = textColor,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp
@@ -159,7 +168,7 @@ fun ResourceDetailScreen(
                             modifier = Modifier.weight(1f)
                         )
                         StatusBadge(
-                            provider.availability.toLabel(),
+                            stringResource(provider.availability.labelRes()),
                             if (provider.availability == ProviderAvailability.AVAILABLE) {
                                 accent.primary
                             } else {
@@ -168,7 +177,11 @@ fun ResourceDetailScreen(
                         )
                     }
                     Text(
-                        "${provider.classification.toLabel()} · ${provider.detail}",
+                        stringResource(
+                            R.string.resource_provider_detail,
+                            stringResource(provider.classification.labelRes()),
+                            provider.detail
+                        ),
                         color = subColor,
                         fontSize = 10.sp
                     )
@@ -201,9 +214,9 @@ fun ResourceDetailScreen(
         }
         item {
             GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
-                Text("Manual input", color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(stringResource(R.string.resource_manual_title), color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(
-                    "Data disimpan lokal dan bertahan setelah aplikasi ditutup.",
+                    stringResource(R.string.resource_manual_description),
                     color = subColor,
                     fontSize = 11.sp
                 )
@@ -216,7 +229,7 @@ fun ResourceDetailScreen(
                         saveMessage = null
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Current $subtitle (0–${config.maximum})") },
+                    label = { Text(stringResource(R.string.resource_current_value, subtitle, config.maximum)) },
                     singleLine = true,
                     isError = errorText != null,
                     supportingText = if (errorText == null) {
@@ -228,7 +241,7 @@ fun ResourceDetailScreen(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Tersimpan otomatis setelah ditekan Simpan.",
+                        stringResource(R.string.resource_save_hint),
                         color = subColor,
                         fontSize = 10.sp,
                         modifier = Modifier.weight(1f)
@@ -241,15 +254,15 @@ fun ResourceDetailScreen(
                                 is ManualEntryResult.Valid -> scope.launch {
                                     val result = onSaveValue(parsed.value)
                                     saveMessage = result.fold(
-                                        onSuccess = { "Nilai tersimpan." },
-                                        onFailure = { it.message ?: "Gagal menyimpan nilai." }
+                                        onSuccess = { resources.getString(R.string.resource_saved) },
+                                        onFailure = { it.message ?: resources.getString(R.string.resource_save_failed) }
                                     )
                                     if (result.isSuccess) valueText = ""
                                 }
                             }
                         },
                         enabled = valueText.isNotBlank()
-                    ) { Text("Simpan") }
+                    ) { Text(stringResource(R.string.action_save)) }
                 }
                 saveMessage?.let {
                     Spacer(Modifier.height(6.dp))
@@ -260,14 +273,14 @@ fun ResourceDetailScreen(
         item {
             GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
                 Text(
-                    "Notification thresholds",
+                    stringResource(R.string.resource_thresholds_title),
                     color = textColor,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp
                 )
-                Text("80% · 90% · 100%", color = subColor, fontSize = 12.sp)
+                Text(stringResource(R.string.resource_thresholds), color = subColor, fontSize = 12.sp)
                 Text(
-                    "Pengingat dijadwalkan dari data tersimpan. Atur izin notifikasi dan alarm presisi di Settings.",
+                    stringResource(R.string.resource_thresholds_description),
                     color = subColor,
                     fontSize = 10.sp
                 )

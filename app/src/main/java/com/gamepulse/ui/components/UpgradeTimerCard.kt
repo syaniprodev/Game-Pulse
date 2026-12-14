@@ -19,19 +19,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gamepulse.R
 import com.gamepulse.core.time.formatDuration
 import com.gamepulse.domain.model.UpgradeTimer
 import com.gamepulse.domain.timer.UpgradeTimerState
 import com.gamepulse.ui.model.GameAccent
 import com.gamepulse.ui.model.GlassMode
 import com.gamepulse.ui.util.formatTimestamp
+import com.gamepulse.ui.util.labelRes
 import com.gamepulse.ui.util.minTouchTarget
 import com.gamepulse.ui.util.motionSpec
 import com.gamepulse.ui.util.rememberReducedMotion
-import com.gamepulse.ui.util.toLabel
 
 @Composable
 fun UpgradeTimerCard(
@@ -46,8 +48,8 @@ fun UpgradeTimerCard(
 ) {
     val remaining = when (state) {
         is UpgradeTimerState.Active -> formatDuration(state.remaining.seconds)
-        is UpgradeTimerState.Completed -> "Selesai"
-        is UpgradeTimerState.Invalid -> "Tidak valid"
+        is UpgradeTimerState.Completed -> stringResource(R.string.clash_completed)
+        is UpgradeTimerState.Invalid -> stringResource(R.string.clash_invalid)
     }
     val progress = when (state) {
         is UpgradeTimerState.Active -> state.progress ?: 0f
@@ -59,7 +61,7 @@ fun UpgradeTimerCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    timer.category.toLabel(),
+                    stringResource(timer.category.labelRes()),
                     color = textColor,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
@@ -92,13 +94,13 @@ fun UpgradeTimerCard(
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Selesai ${formatTimestamp(timer.finishAt)} · ${timer.sourceId}",
+                stringResource(R.string.clash_finish_source, formatTimestamp(timer.finishAt), timer.sourceId),
                 color = subColor,
                 fontSize = 10.sp,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onCorrect, modifier = Modifier.minTouchTarget()) { Text("Koreksi") }
-            TextButton(onClick = onDelete, modifier = Modifier.minTouchTarget()) { Text("Hapus") }
+            TextButton(onClick = onCorrect, modifier = Modifier.minTouchTarget()) { Text(stringResource(R.string.clash_correct)) }
+            TextButton(onClick = onDelete, modifier = Modifier.minTouchTarget()) { Text(stringResource(R.string.action_delete)) }
         }
     }
 }

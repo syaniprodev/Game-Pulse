@@ -28,9 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gamepulse.R
 import com.gamepulse.data.importer.CocDataCatalog
 import com.gamepulse.data.importer.CocExportParser
 import com.gamepulse.data.importer.CocExportPreview
@@ -44,10 +48,9 @@ import com.gamepulse.domain.model.requiredVillage
 import com.gamepulse.ui.model.GameAccent
 import com.gamepulse.ui.model.GlassMode
 import com.gamepulse.ui.util.formatTimestamp
+import com.gamepulse.ui.util.labelRes
 import com.gamepulse.ui.util.minTouchTarget
-import com.gamepulse.ui.util.toLabel
 import com.gamepulse.ui.util.toMessage
-import com.gamepulse.ui.util.toVillageLabel
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,6 +66,7 @@ fun CocImportCard(
 ) {
     val parser = remember { CocExportParser() }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var json by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf<CocExportPreview?>(null) }
@@ -77,7 +81,7 @@ fun CocImportCard(
                     runCatching { readExportText(context, uri) }.getOrNull()
                 }
                 if (text == null) {
-                    error = "Gagal membaca file export."
+                    error = resources.getString(R.string.clash_import_read_failed)
                 } else {
                     json = text
                     preview = null
@@ -90,9 +94,9 @@ fun CocImportCard(
     }
 
     GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
-        Text("Data import", color = textColor, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.clash_import_title), color = textColor, fontWeight = FontWeight.Bold)
         Text(
-            "Tempel JSON export dari Settings -> More Settings -> Data Export. Pilih desa untuk setiap bagian yang punya timer. Re-import mengganti timer hasil import, bukan timer manual.",
+            stringResource(R.string.clash_import_description),
             color = subColor,
             fontSize = 11.sp
         )
@@ -107,13 +111,13 @@ fun CocImportCard(
                 status = null
             },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("JSON export") },
+            label = { Text(stringResource(R.string.clash_import_json)) },
             minLines = 4,
             maxLines = 8
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Parser v${CocExportParser.PARSER_VERSION} · struktur diverifikasi sebelum disimpan",
+                stringResource(R.string.clash_import_version, CocExportParser.PARSER_VERSION),
                 color = subColor,
                 fontSize = 10.sp,
                 modifier = Modifier.weight(1f)
@@ -121,14 +125,14 @@ fun CocImportCard(
             TextButton(
                 modifier = Modifier.minTouchTarget(),
                 onClick = { filePicker.launch(arrayOf("*/*")) }
-            ) { Text("Pilih file") }
+            ) { Text(stringResource(R.string.clash_import_pick_file)) }
             TextButton(
                 modifier = Modifier.minTouchTarget(),
                 onClick = {
                     when (val result = parser.parse(json)) {
                         is CocParseResult.Failure -> {
                             preview = null
-                            error = result.error.toMessage()
+                            error = result.error.toMessage(resources)
                             status = null
                         }
                         is CocParseResult.Success -> {
@@ -144,32 +148,36 @@ fun CocImportCard(
                     }
                 },
                 enabled = json.isNotBlank()
-            ) { Text("Preview") }
+            ) { Text(stringResource(R.string.clash_import_preview)) }
         }
         preview?.let { current ->
             Spacer(Modifier.height(4.dp))
             Text(
-                "${current.sections.sumOf { it.entries.size }} timer aktif · ${current.ignoredEntries} entri tanpa timer",
+                stringResource(
+                    R.string.clash_import_summary,
+                    current.sections.sumOf { it.entries.size },
+                    current.ignoredEntries
+                ),
                 color = textColor,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                current.exportedAt?.let { "Export: ${formatTimestamp(it)} · timer dihitung dari timestamp export" }
-                    ?: "Timestamp export tidak ada; timer dihitung dari waktu import.",
+                current.exportedAt?.let { stringResource(R.string.clash_import_timestamp, formatTimestamp(it)) }
+                    ?: stringResource(R.string.clash_import_no_timestamp),
                 color = subColor,
                 fontSize = 10.sp
             )
             if (current.unknownEntryKeys.isNotEmpty()) {
                 Text(
-                    "Field tambahan diabaikan: ${current.unknownEntryKeys.joinToString()}",
+                    stringResource(R.string.clash_import_ignored_fields, current.unknownEntryKeys.joinToString()),
                     color = subColor,
                     fontSize = 10.sp
                 )
             }
             if (current.sections.isEmpty()) {
                 Text(
-                    "Tidak ada timer aktif. Import akan menghapus timer hasil import sebelumnya.",
+                    stringResource(R.string.clash_import_empty_warning),
                     color = subColor,
                     fontSize = 10.sp
                 )
@@ -189,11 +197,18 @@ fun CocImportCard(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Text("${section.entries.size} timer", color = subColor, fontSize = 10.sp)
+                    val count = section.entries.size
                     Text(
-                        section.entries.take(3).joinToString { entry ->
-                            CocDataCatalog.item(entry.dataId)?.name ?: "Data #${entry.dataId}"
-                        } + if (section.entries.size > 3) " +${section.entries.size - 3}" else "",
+                        pluralStringResource(R.plurals.clash_import_section_count, count, count),
+                        color = subColor,
+                        fontSize = 10.sp
+                    )
+                    val names = section.entries.take(3).joinToString { entry ->
+                        CocDataCatalog.item(entry.dataId)?.name
+                            ?: resources.getString(R.string.clash_import_unknown_item, entry.dataId)
+                    }
+                    Text(
+                        if (count > 3) stringResource(R.string.clash_import_more_items, names, count - 3) else names,
                         color = subColor,
                         fontSize = 10.sp
                     )
@@ -205,7 +220,7 @@ fun CocImportCard(
                             sectionVillages = sectionVillages + (section.key to option)
                             error = null
                         },
-                        label = { it.toVillageLabel() },
+                        label = { resources.getString(it.labelRes()) },
                         accent = accent.primary,
                         textColor = textColor,
                         fontSize = 10
@@ -222,10 +237,15 @@ fun CocImportCard(
                         section.incompatibleCategory(village)?.let { section to it }
                     }
                     if (missingVillage) {
-                        error = "Pilih Home Village atau Builder Base untuk setiap bagian timer."
+                        error = resources.getString(R.string.clash_import_missing_village)
                     } else if (incompatible != null) {
                         val (section, category) = incompatible
-                        error = "Bagian ${section.key}: ${category.toLabel()} hanya ada di ${category.requiredVillage()?.toVillageLabel()}."
+                        error = resources.getString(
+                            R.string.clash_import_wrong_village,
+                            section.key,
+                            resources.getString(category.labelRes()),
+                            category.requiredVillage()?.let { resources.getString(it.labelRes()) }.toString()
+                        )
                     } else {
                         try {
                             val now = Instant.now()
@@ -241,27 +261,27 @@ fun CocImportCard(
                                 onApply(timers).fold(
                                     onSuccess = {
                                         status = if (timers.isEmpty()) {
-                                            "Tidak ada timer aktif. Timer hasil import lama dihapus."
+                                            resources.getString(R.string.clash_import_cleared)
                                         } else {
-                                            "${timers.size} timer Clash diimport."
+                                            resources.getQuantityString(R.plurals.clash_import_saved, timers.size, timers.size)
                                         }
                                         json = ""
                                         preview = null
                                         sectionVillages = emptyMap()
                                         error = null
                                     },
-                                    onFailure = { error = it.message ?: "Gagal menyimpan hasil import." }
+                                    onFailure = { error = it.message ?: resources.getString(R.string.clash_import_save_failed) }
                                 )
                                 applying = false
                             }
                         } catch (e: RuntimeException) {
                             applying = false
-                            error = e.message ?: "Data timer tidak valid."
+                            error = e.message ?: resources.getString(R.string.clash_import_invalid_timer)
                         }
                     }
                 },
                 enabled = !applying
-            ) { Text(if (applying) "Menyimpan..." else "Terapkan import") }
+            ) { Text(stringResource(if (applying) R.string.action_saving else R.string.clash_import_apply)) }
         }
         error?.let {
             Spacer(Modifier.height(6.dp))

@@ -26,12 +26,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.gamepulse.R
 import com.gamepulse.core.notification.NotificationChannels
 import com.gamepulse.core.notification.ReminderScheduler
 import com.gamepulse.ui.model.GameAccent
@@ -79,15 +81,15 @@ fun NotificationSettingsCard(
         GameAccent(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary),
         Modifier.fillMaxWidth()
     ) {
-        Text("Notifications", color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(stringResource(R.string.notifications_title), color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(
-            "Pengingat resource 80% · 90% · 100% dan upgrade selesai.",
+            stringResource(R.string.notifications_description),
             color = subColor,
             fontSize = 11.sp
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            if (notificationsEnabled) "Izin notifikasi aktif." else "Izin notifikasi belum diberikan.",
+            stringResource(if (notificationsEnabled) R.string.notifications_enabled else R.string.notifications_disabled),
             color = textColor,
             fontSize = 12.sp
         )
@@ -107,20 +109,20 @@ fun NotificationSettingsCard(
             ) {
                 Text(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        "Izinkan notifikasi"
+                        stringResource(R.string.notifications_allow)
                     } else {
-                        "Buka pengaturan notifikasi"
+                        stringResource(R.string.notifications_settings)
                     }
                 )
             }
         }
         if (notificationsEnabled && blockedChannels.any) {
             val blockedLabels = listOfNotNull(
-                "Resource".takeIf { blockedChannels.resource },
-                "Upgrade".takeIf { blockedChannels.upgrade }
-            ).joinToString(", ")
+                stringResource(R.string.notifications_resource).takeIf { blockedChannels.resource },
+                stringResource(R.string.notifications_upgrade).takeIf { blockedChannels.upgrade }
+            ).joinToString()
             Text(
-                "Channel diblokir: $blockedLabels. Aktifkan di pengaturan notifikasi.",
+                stringResource(R.string.notifications_blocked, blockedLabels),
                 color = subColor,
                 fontSize = 11.sp
             )
@@ -128,9 +130,9 @@ fun NotificationSettingsCard(
         Spacer(Modifier.height(4.dp))
         Text(
             if (exactAllowed) {
-                "Alarm presisi tersedia."
+                stringResource(R.string.notifications_exact_allowed)
             } else {
-                "Alarm presisi tidak diizinkan. Pengingat memakai jadwal inexact dan bisa tertunda."
+                stringResource(R.string.notifications_exact_denied)
             },
             color = subColor,
             fontSize = 11.sp
@@ -146,14 +148,14 @@ fun NotificationSettingsCard(
                         )
                     )
                 }
-            ) { Text("Izinkan alarm presisi") }
+            ) { Text(stringResource(R.string.notifications_allow_exact)) }
         }
         Spacer(Modifier.height(4.dp))
         Text(
             if (batteryRestricted) {
-                "Optimisasi baterai aktif: pengingat bisa tertunda saat Doze atau hemat daya."
+                stringResource(R.string.notifications_battery_restricted)
             } else {
-                "Optimisasi baterai tidak membatasi pengingat."
+                stringResource(R.string.notifications_battery_unrestricted)
             },
             color = subColor,
             fontSize = 11.sp
@@ -164,7 +166,7 @@ fun NotificationSettingsCard(
                 onClick = {
                     context.startSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 }
-            ) { Text("Buka pengaturan baterai") }
+            ) { Text(stringResource(R.string.notifications_battery_settings)) }
         }
     }
 }

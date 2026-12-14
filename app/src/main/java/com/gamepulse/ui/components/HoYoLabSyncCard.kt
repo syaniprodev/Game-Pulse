@@ -20,11 +20,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gamepulse.R
 import com.gamepulse.data.remote.hoyolab.HoYoLabCredentialStore
 import com.gamepulse.data.remote.hoyolab.HoYoLabCredentials
 import com.gamepulse.data.remote.hoyolab.HoYoLabResourceProvider
@@ -60,19 +63,20 @@ fun HoYoLabSyncCard(
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
     val server = HoYoLabServer.entries.firstOrNull { it.name == serverName } ?: HoYoLabServer.ASIA
 
     GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
-        Text("HoYoLAB sync", color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(stringResource(R.string.hoyolab_title), color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(
-            "Endpoint tidak resmi. Cookie sesi disimpan terenkripsi di perangkat ini dan hanya dikirim ke HoYoLAB.",
+            stringResource(R.string.hoyolab_description),
             color = subColor,
             fontSize = 11.sp
         )
         saved?.let { account ->
             Spacer(Modifier.height(6.dp))
             Text(
-                "Akun tersimpan: UID ${account.uid} · server ${account.server.label}",
+                stringResource(R.string.hoyolab_account, account.uid, account.server.label),
                 color = accent.primary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold
@@ -86,7 +90,7 @@ fun HoYoLabSyncCard(
                 message = null
             },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Cookie HoYoLAB (ltuid_v2; ltoken_v2)") },
+            label = { Text(stringResource(R.string.hoyolab_cookie)) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation()
         )
@@ -98,12 +102,12 @@ fun HoYoLabSyncCard(
                 message = null
             },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("UID Genshin") },
+            label = { Text(stringResource(R.string.hoyolab_uid)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
         Spacer(Modifier.height(8.dp))
-        Text("Server", color = subColor, fontSize = 11.sp)
+        Text(stringResource(R.string.hoyolab_server), color = subColor, fontSize = 11.sp)
         Spacer(Modifier.height(4.dp))
         GameSegmentedControl(
             options = HoYoLabServer.entries,
@@ -128,9 +132,9 @@ fun HoYoLabSyncCard(
                     val uid = uidText.trim()
                     val validation = when {
                         !HoYoLabCredentials.isValidCookie(cookie) ->
-                            "Cookie harus berisi ltuid dan ltoken."
+                            resources.getString(R.string.hoyolab_invalid_cookie)
                         !HoYoLabCredentials.UID_PATTERN.matches(uid) ->
-                            "UID harus 8-10 digit."
+                            resources.getString(R.string.hoyolab_invalid_uid)
                         else -> null
                     }
                     if (validation != null) {
@@ -141,45 +145,46 @@ fun HoYoLabSyncCard(
                                 .onSuccess { credentials ->
                                     store.save(credentials)
                                     cookieText = ""
-                                    message = "Kredensial tersimpan terenkripsi."
+                                    message = resources.getString(R.string.sync_credentials_saved)
                                 }
-                                .onFailure { message = it.message ?: "Kredensial tidak valid." }
+                                .onFailure { message = it.message ?: resources.getString(R.string.sync_credentials_invalid) }
                         }
                     }
                 },
                 enabled = !busy
-            ) { Text("Simpan") }
+            ) { Text(stringResource(R.string.action_save)) }
             Button(
                 modifier = Modifier.minTouchTarget(),
                 onClick = {
                     val credentials = saved
                     if (credentials == null) {
-                        message = "Simpan kredensial terlebih dahulu."
+                        message = resources.getString(R.string.sync_credentials_required)
                     } else {
                         scope.launch {
                             busy = true
                             val result = withContext(Dispatchers.IO) { provider.sync(credentials) }
                             busy = false
                             message = when (result) {
-                                is HoYoLabResult.Success ->
-                                    "Sync berhasil: ${result.value.currentValue}/${result.value.maximumValue} Resin."
-                                is HoYoLabResult.Failure -> result.error.toMessage()
+                                is HoYoLabResult.Success -> resources.getString(
+                                    R.string.hoyolab_synced, result.value.currentValue, result.value.maximumValue
+                                )
+                                is HoYoLabResult.Failure -> result.error.toMessage(resources)
                             }
                         }
                     }
                 },
                 enabled = !busy
-            ) { Text(if (busy) "Sync..." else "Sync") }
+            ) { Text(stringResource(if (busy) R.string.sync_busy else R.string.sync_action)) }
             if (saved != null) {
                 TextButton(
                     modifier = Modifier.minTouchTarget(),
                     onClick = {
                         scope.launch {
                             store.clear()
-                            message = "Kredensial HoYoLAB dihapus."
+                            message = resources.getString(R.string.hoyolab_deleted)
                         }
                     }
-                ) { Text("Hapus") }
+                ) { Text(stringResource(R.string.action_delete)) }
             }
         }
         message?.let {
