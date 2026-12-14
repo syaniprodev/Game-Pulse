@@ -2,7 +2,7 @@
 
 ## Build checks
 
-Use the checked-in Gradle 9.6.0 wrapper with JDK 17 and Android SDK platform 37.1. On Windows use `.\gradlew.bat` in place of `./gradlew`.
+Use the checked-in Gradle 9.6.0 wrapper with JDK 21 and Android SDK platform 37.1. Robolectric requires Java 21 for SDK 36. On Windows use `.\gradlew.bat` in place of `./gradlew`.
 
 ```bash
 ./gradlew :app:assembleDebug :app:assembleRelease
@@ -30,6 +30,7 @@ Use the checked-in Gradle 9.6.0 wrapper with JDK 17 and Android SDK platform 37.
 - HoYoLAB adapter: DS formulas (gen1/gen2 sorted query), daily-note parsing (string/number recovery time, login rejection, malformed payloads, resin above cap), credential validation, client URL/header construction with a fake transport, profile fallback on login rejection, and snapshot mapping (server maximum, absolute timestamp, SYNCED status, previous data kept on failure).
 - Screenshot OCR parser: label requirement, `current/max` and lone-number extraction, excluded Resin variants, recovery-timer and percentage stripping, ambiguous lines, configured-maximum validation, screen/local maximum mismatch, crystal separation, deduplication, and negative numbers.
 - Screenshot snapshot provider: confirmed value saved with the `screenshot-ocr` source id, `MANUAL` status, absolute timestamp, and configured maximum.
+- Notification engine under Robolectric (JVM, no emulator): `ReminderSchedulerTest` (alarm diff, changed/dropped alarms, persisted state, delivered codes, legacy migration), `ReminderReceiverTest` (invalid code, permission denial, fallback content, Room revalidation after timer deletion), and `BootReceiverTest` (irrelevant actions ignored, boot re-plan from Room).
 
 ## Integration tests
 - Room insert/update/delete and migration (requires an Android device or emulator).

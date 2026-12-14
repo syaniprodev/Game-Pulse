@@ -17,23 +17,29 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in RESCHEDULE_ACTIONS) return
         val pendingResult = goAsync()
+        val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val database = GamePulseDatabaseProvider.get(context)
-                val snapshots = RoomResourceRepository(database.resourceSnapshotDao()).observeAll().first()
-                val timers = RoomUpgradeTimerRepository(database.upgradeTimerDao()).observeAll().first()
-                ReminderScheduler(context).reschedule(
-                    ReminderPlanner.plan(
-                        snapshots,
-                        timers,
-                        Instant.now(),
-                        ReminderRequestCodeStore(context)
-                    )
-                )
+                rescheduleFromStorage(appContext)
             } finally {
                 pendingResult.finish()
             }
         }
+    }
+
+    /** Re-plans every reminder from Room; split from the broadcast lifecycle so tests can await it. */
+    internal suspend fun rescheduleFromStorage(context: Context) {
+        val database = GamePulseDatabaseProvider.get(context)
+        val snapshots = RoomResourceRepository(database.resourceSnapshotDao()).observeAll().first()
+        val timers = RoomUpgradeTimerRepository(database.upgradeTimerDao()).observeAll().first()
+        ReminderScheduler(context).reschedule(
+            ReminderPlanner.plan(
+                snapshots,
+                timers,
+                Instant.now(),
+                ReminderRequestCodeStore(context)
+            )
+        )
     }
 
     companion object {
