@@ -22,10 +22,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gamepulse.R
 import com.gamepulse.core.validation.ManualEntryResult
 import com.gamepulse.core.validation.ManualEntryValidator
 import com.gamepulse.domain.model.TimerConfidence
@@ -43,9 +47,9 @@ import com.gamepulse.ui.components.TimerCorrectionDialog
 import com.gamepulse.ui.components.UpgradeTimerCard
 import com.gamepulse.ui.model.GameAccent
 import com.gamepulse.ui.model.GlassMode
+import com.gamepulse.ui.util.labelRes
 import com.gamepulse.ui.util.minTouchTarget
 import com.gamepulse.ui.util.rememberNowTicker
-import com.gamepulse.ui.util.toLabel
 import com.gamepulse.ui.util.toMessage
 import com.gamepulse.ui.util.toVillageLabel
 import java.time.Instant
@@ -77,6 +81,7 @@ fun ClashScreen(
     var formMessage by remember { mutableStateOf<String?>(null) }
     var correctingTimer by remember { mutableStateOf<UpgradeTimer?>(null) }
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
     val villageTimers = remember(timers, village) {
         timers.filter { it.villageType == village }.sortedBy { it.finishAt }
     }
@@ -95,8 +100,8 @@ fun ClashScreen(
     LazyColumn(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item {
             ScreenHeader(
-                title = "Clash of Clans",
-                subtitle = "Upgrade progress monitor",
+                title = stringResource(R.string.clash_title),
+                subtitle = stringResource(R.string.clash_subtitle),
                 textColor = textColor,
                 subColor = subColor
             )
@@ -107,7 +112,7 @@ fun ClashScreen(
                     options = VillageType.entries,
                     selected = village,
                     onSelect = onVillageChange,
-                    label = { it.toVillageLabel() },
+                    label = { resources.getString(it.labelRes()) },
                     accent = accent.primary,
                     textColor = textColor
                 )
@@ -116,25 +121,28 @@ fun ClashScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "${village.toVillageLabel()} · active upgrades",
+                    stringResource(R.string.clash_active_upgrades, village.toVillageLabel()),
                     color = textColor,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
-                StatusBadge("${villageTimers.size} TIMER", accent.primary)
+                StatusBadge(
+                    pluralStringResource(R.plurals.clash_timer_count, villageTimers.size, villageTimers.size),
+                    accent.primary
+                )
             }
         }
         if (villageTimers.isEmpty()) {
             item {
                 GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
                     Text(
-                        "Belum ada timer tersimpan.",
+                        stringResource(R.string.clash_empty),
                         color = textColor,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp
                     )
                     Text(
-                        "Tambahkan upgrade manual di bawah. Timer dihitung dari finishAt absolut.",
+                        stringResource(R.string.clash_empty_hint),
                         color = subColor,
                         fontSize = 11.sp
                     )
@@ -154,7 +162,7 @@ fun ClashScreen(
                     scope.launch {
                         val result = onDeleteTimer(timer.id)
                         if (result.isFailure) {
-                            formError = result.exceptionOrNull()?.message ?: "Gagal menghapus timer."
+                            formError = result.exceptionOrNull()?.message ?: resources.getString(R.string.clash_delete_failed)
                         }
                     }
                 }
@@ -162,9 +170,9 @@ fun ClashScreen(
         }
         item {
             GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
-                Text("Manual timer", color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(stringResource(R.string.clash_manual_title), color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(
-                    "Catat upgrade yang sedang berjalan. Data disimpan lokal.",
+                    stringResource(R.string.clash_manual_description),
                     color = subColor,
                     fontSize = 11.sp
                 )
@@ -177,7 +185,7 @@ fun ClashScreen(
                         formMessage = null
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Item / upgrade name") },
+                    label = { Text(stringResource(R.string.clash_item_name)) },
                     singleLine = true,
                     isError = formError != null && itemName.isBlank()
                 )
@@ -186,7 +194,7 @@ fun ClashScreen(
                     options = categories,
                     selected = categories.firstOrNull { it.name == selectedCategory },
                     onSelect = { selectedCategory = it.name },
-                    label = { it.toLabel() },
+                    label = { resources.getString(it.labelRes()) },
                     accent = accent.primary,
                     textColor = textColor,
                     fontSize = 10
@@ -200,7 +208,7 @@ fun ClashScreen(
                         formMessage = null
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Finish in (minutes, 1–${ManualEntryValidator.MAX_TIMER_MINUTES})") },
+                    label = { Text(stringResource(R.string.clash_finish_minutes, ManualEntryValidator.MAX_TIMER_MINUTES)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
@@ -215,7 +223,7 @@ fun ClashScreen(
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Mulai dihitung dari sekarang.",
+                        stringResource(R.string.clash_start_hint),
                         color = subColor,
                         fontSize = 10.sp,
                         modifier = Modifier.weight(1f)
@@ -226,8 +234,8 @@ fun ClashScreen(
                             val name = ManualEntryValidator.itemName(itemName)
                             val minutes = ManualEntryValidator.timerMinutes(minutesText)
                             formError = when {
-                                name is ManualEntryResult.Invalid -> name.error.toMessage()
-                                minutes is ManualEntryResult.Invalid -> minutes.error.toMessage()
+                                name is ManualEntryResult.Invalid -> name.error.toMessage(resources)
+                                minutes is ManualEntryResult.Invalid -> minutes.error.toMessage(resources)
                                 else -> null
                             }
                             if (name is ManualEntryResult.Valid && minutes is ManualEntryResult.Valid) {
@@ -250,17 +258,17 @@ fun ClashScreen(
                                         onSuccess = {
                                             itemName = ""
                                             minutesText = ""
-                                            formMessage = "Timer tersimpan."
+                                            formMessage = resources.getString(R.string.clash_saved)
                                         },
                                         onFailure = {
-                                            formError = it.message ?: "Gagal menyimpan timer."
+                                            formError = it.message ?: resources.getString(R.string.clash_save_failed)
                                         }
                                     )
                                 }
                             }
                         },
                         enabled = itemName.isNotBlank() && minutesText.isNotBlank()
-                    ) { Text("Tambah") }
+                    ) { Text(stringResource(R.string.clash_add)) }
                 }
             }
         }

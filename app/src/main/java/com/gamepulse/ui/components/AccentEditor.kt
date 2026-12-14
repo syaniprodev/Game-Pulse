@@ -23,11 +23,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gamepulse.R
 import com.gamepulse.ui.model.GameAccent
 import com.gamepulse.ui.model.GlassMode
 import com.gamepulse.ui.model.accentFor
@@ -71,11 +73,11 @@ fun AccentEditor(
             value = primaryHex,
             onValueChange = { primaryHex = it.uppercase().take(7) },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Primary HEX") },
+            label = { Text(stringResource(R.string.accent_primary)) },
             singleLine = true,
             isError = primaryColor == null,
             supportingText = if (primaryColor == null) {
-                { Text("Format: #RRGGBB") }
+                { Text(stringResource(R.string.accent_format)) }
             } else {
                 null
             },
@@ -88,11 +90,11 @@ fun AccentEditor(
             value = secondaryHex,
             onValueChange = { secondaryHex = it.uppercase().take(7) },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Secondary HEX") },
+            label = { Text(stringResource(R.string.accent_secondary)) },
             singleLine = true,
             isError = secondaryColor == null,
             supportingText = if (secondaryColor == null) {
-                { Text("Format: #RRGGBB") }
+                { Text(stringResource(R.string.accent_format)) }
             } else {
                 null
             },
@@ -103,7 +105,7 @@ fun AccentEditor(
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Contoh: #E8B65C",
+                stringResource(R.string.accent_example),
                 color = subColor,
                 fontSize = 10.sp,
                 modifier = Modifier.weight(1f)
@@ -116,7 +118,7 @@ fun AccentEditor(
                     secondaryHex = defaults.secondary.toHex()
                     onApply(defaults)
                 }
-            ) { Text("Reset") }
+            ) { Text(stringResource(R.string.accent_reset)) }
             Button(
                 modifier = Modifier.minTouchTarget(),
                 onClick = {
@@ -125,7 +127,7 @@ fun AccentEditor(
                     }
                 },
                 enabled = primaryColor != null && secondaryColor != null
-            ) { Text("Apply") }
+            ) { Text(stringResource(R.string.accent_apply)) }
         }
     }
 }
