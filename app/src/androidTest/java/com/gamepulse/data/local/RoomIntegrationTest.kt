@@ -4,12 +4,20 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.gamepulse.data.importer.COC_EXPORT_SOURCE_ID
+import com.gamepulse.data.importer.CocExportParser
+import com.gamepulse.data.importer.CocParseResult
+import com.gamepulse.data.importer.toUpgradeTimers
 import com.gamepulse.data.local.entity.ResourceSnapshotEntity
 import com.gamepulse.data.local.entity.UpgradeTimerEntity
+import com.gamepulse.data.repository.RoomUpgradeTimerRepository
+import com.gamepulse.domain.model.DataError
+import com.gamepulse.domain.model.VillageType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,6 +82,50 @@ class RoomIntegrationTest {
 
         val names = dao.getAll().map { it.itemName }.sorted()
         assertEquals(listOf("Mortar", "Wall"), names)
+    }
+
+    @Test
+    fun clashReimportKeepsBothTimedOccurrencesWithoutAccumulatingCopies() = runBlocking {
+        val dao = database.upgradeTimerDao()
+        val repository = RoomUpgradeTimerRepository(dao)
+        val result = CocExportParser().parse(
+            """{"timestamp":1797174493,"buildings2":[
+                {"data":1000044,"timer":60},{"data":1000044,"cnt":3},{"data":1000044,"timer":120}
+            ]}"""
+        )
+        val preview = (result as CocParseResult.Success).preview
+        val exportedAt = checkNotNull(preview.exportedAt)
+        val section = preview.sections.single()
+
+        for (importedAt in listOf(exportedAt, exportedAt.plusSeconds(10))) {
+            val timers = section.toUpgradeTimers(VillageType.BUILDER_BASE, importedAt, exportedAt)
+            repository.replaceBySource(COC_EXPORT_SOURCE_ID, timers).getOrThrow()
+
+            val rows = dao.getAll()
+            assertEquals(
+                listOf(60L, 120L).map { exportedAt.plusSeconds(it).toEpochMilli() },
+                rows.map { it.finishAt }
+            )
+            assertTrue(rows.all { it.importedAt == importedAt.toEpochMilli() })
+        }
+    }
+
+    @Test
+    fun failedClashReimportRollsBackDeletionAndPartialInsert() = runBlocking {
+        val dao = database.upgradeTimerDao()
+        val repository = RoomUpgradeTimerRepository(dao)
+        dao.save(timer(itemName = "Previous", sourceId = COC_EXPORT_SOURCE_ID, finishAt = 5_000))
+        dao.save(timer(itemName = "Manual", finishAt = 9_000))
+        val before = dao.getAll()
+        val replacement = timer(itemName = "New", sourceId = COC_EXPORT_SOURCE_ID).toDomain()
+
+        // The second insert collides with the manual timer's unique key.
+        val result = repository.replaceBySource(
+            COC_EXPORT_SOURCE_ID, listOf(replacement, replacement.copy(itemName = "Manual"))
+        )
+
+        assertTrue(result.exceptionOrNull() is DataError.Local)
+        assertEquals(before, dao.getAll())
     }
 
     @Test
