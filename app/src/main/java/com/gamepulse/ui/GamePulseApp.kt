@@ -160,6 +160,8 @@ fun GamePulseApp() {
                 ) { tab ->
                     when (tab) {
                         AppTab.HOME -> HomeScreen(
+                            snapshots = snapshots,
+                            timers = upgradeTimers,
                             glassMode = glassMode,
                             accents = accentMap,
                             textColor = colors.text,
