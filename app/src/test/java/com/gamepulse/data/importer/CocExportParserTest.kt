@@ -57,15 +57,48 @@ class CocExportParserTest {
     }
 
     @Test
-    fun countIsRetainedButNeverMultipliesATimer() {
-        val section = CocExportSection(
-            path = listOf("buildings"),
-            entries = listOf(CocExportEntry(1000015, level = 3, count = 5, remainingSeconds = 600))
+    fun idleCountsDoNotCreateTimersOrMultiplyATimedRow() {
+        val result = parser.parse(
+            """{"buildings":[
+                {"data":1000015,"lvl":5,"cnt":3},
+                {"data":1000015,"lvl":6,"cnt":1,"timer":0},
+                {"data":1000015,"lvl":5,"cnt":5,"timer":600}
+            ]}"""
+        )
+        val preview = (result as CocParseResult.Success).preview
+        val section = preview.sections.single()
+
+        assertEquals(2, preview.ignoredEntries)
+        assertEquals(5, section.entries.single().count)
+        val timer = section.toUpgradeTimers(VillageType.HOME_VILLAGE, now, now).single()
+        assertEquals(now.plusSeconds(600), timer.finishAt)
+    }
+
+    @Test
+    fun invalidIdleCountRejectsTheWholePreviewAfterAValidTimer() {
+        val result = parser.parse(
+            """{"buildings":[{"data":1000015,"timer":600},{"data":1000015,"cnt":-1}]}"""
         )
 
-        val timers = section.toUpgradeTimers(VillageType.HOME_VILLAGE, now, now)
+        assertEquals(
+            CocImportError.InvalidEntry("buildings", "cnt", "must be a non-negative integer"),
+            (result as CocParseResult.Failure).error
+        )
+    }
 
-        assertEquals(1, timers.size)
+    @Test
+    fun unknownTimedIdKeepsItsNumberAndLowConfidenceEvenWithATimestamp() {
+        // Synthetic timer: this equipment ID is untimed in the sanitized export.
+        val result = parser.parse("""{"timestamp":1797174493,"equipment":[{"data":90000062,"timer":60}]}""")
+        val preview = (result as CocParseResult.Success).preview
+        val section = preview.sections.single()
+
+        assertNull(section.suggestedVillage())
+        val timer = section.toUpgradeTimers(VillageType.HOME_VILLAGE, now, preview.exportedAt).single()
+        assertEquals("Data #90000062 · equipment", timer.itemName)
+        assertEquals(UpgradeCategory.OTHER, timer.category)
+        assertEquals(TimerConfidence.LOW, timer.confidence)
+        assertEquals(Instant.ofEpochSecond(1797174553), timer.finishAt)
     }
 
     @Test
@@ -247,14 +280,22 @@ class CocExportParserTest {
     }
 
     @Test
-    fun realExportTimerIdsAllResolveInCatalog() {
+    fun realExportMapsEachTimedRowOnceFromTheExportTimestamp() {
         val preview = (parser.parse(fixture("export_2026_12_v1.json")) as CocParseResult.Success).preview
+        val exportedAt = checkNotNull(preview.exportedAt)
+        val timers = preview.sections.flatMap { section ->
+            assertTrue(section.entries.all { CocDataCatalog.item(it.dataId) != null })
+            assertTrue(section.entries.all { it.count == null })
+            section.toUpgradeTimers(checkNotNull(section.suggestedVillage()), now, exportedAt)
+        }
 
-        val unresolved = preview.sections
-            .flatMap { it.entries }
-            .filter { CocDataCatalog.item(it.dataId) == null }
-
-        assertEquals(emptyList<CocExportEntry>(), unresolved)
+        assertEquals(7, timers.count { it.villageType == VillageType.HOME_VILLAGE })
+        assertEquals(2, timers.count { it.villageType == VillageType.BUILDER_BASE })
+        assertTrue(timers.all { it.confidence == TimerConfidence.MEDIUM })
+        assertEquals(
+            listOf(58301L, 327612L, 355294L, 370808L, 407693L, 413775L, 461528L, 500181L, 567361L),
+            timers.map { it.finishAt.epochSecond - exportedAt.epochSecond }.sorted()
+        )
     }
 
     private fun fixture(name: String): String =

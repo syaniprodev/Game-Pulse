@@ -1,6 +1,6 @@
 # Clash of Clans Import Contract (Draft)
 
-The exact export schema has not yet been committed. Do not invent property names or write a permissive parser based on assumptions.
+Parser v1 is **Experimental**. It supports the structure observed in a sanitized snapshot. Supercell has published no versioned schema for this export.
 
 ## Confirmed so far (Phase 0 research, December 2026)
 - The in-game export is JSON text copied from `Settings → More Settings → Data Export` (no login, no API token).
@@ -10,18 +10,21 @@ The exact export schema has not yet been committed. Do not invent property names
 - The schema is undocumented by Supercell and changes with game updates; no version field is guaranteed.
 
 ## Observed in a real export fixture (December 2026)
-`app/src/test/resources/coc/export_2026_12_v1.json` is a real export from the user with the player tag blanked. It is 10,785 characters and parses as valid JSON.
+`app/src/test/resources/coc/export_2026_12_v1.json` is a real export with the player tag blanked and `timestamp` set to `1797174493` (Unix seconds).
 
-- Top-level sections observed: `tag`, `timestamp`, `helpers`, `buildings`, `traps`, `decos`, `obstacles`, `units`, `siege_machines`, `heroes`, `spells`, `pets`, `equipment`, `house_parts`, `skins`, `building_variants`, `sceneries`, `boosts`, plus `*2` variants (`buildings2`, `traps2`, `units2`, `heroes2`, ...). The `*2` sections carry Builder Base data, confirming the earlier section-type assumption.
-- 327 entry-like objects, 9 with an active `timer`: Home Village buildings, units, one hero and one pet; Builder Base buildings and one hero.
+- The snapshot contains `tag`, `timestamp`, `helpers`, `buildings`, `traps`, `decos`, `obstacles`, `units`, `siege_machines`, `heroes`, `spells`, `pets`, `equipment`, `house_parts`, `skins`, `building_variants`, `sceneries`, `emotes` and `boosts`. Builder Base sections use the `2` suffix, including `buildings2`, `traps2`, `units2` and `heroes2`.
+- Parser v1 sees 327 entries. All 9 positive `timer` rows have catalog names. Home Village has 4 buildings, 1 unit, 1 hero and 1 pet. Builder Base has 1 building and 1 hero. The other 318 rows produce no timers.
 - Fields seen beyond `data`/`lvl`/`cnt`/`timer`: `weapon`, `gear_up`, `types` (nested objects with `modules`), `helper_cooldown`, and `helper_recurrent`. Helper entries have a cooldown, not an upgrade `timer`.
-- 184 entries carry `cnt`, and 30 path + `data` pairs repeat with different levels or counts.
-- 72 of the 283 distinct `data` IDs in this export still have no row in `CocDataCatalog`: 38 decorations, 31 obstacles, 2 equipment entries, and one Builder Base building (`1000047`).
+- 184 rows carry `cnt`, including 71 with a count above one. None has a `timer`. Among the 30 repeated path and `data` pairs, `buildings` ID `1000015` has both a level 5 row with `cnt: 3` and a separate level 5 row with `timer: 370808`. Only the latter creates a timer.
+- Community sources (ClashClock guide and `coc-tracker` parser) describe `cnt` as idle copies at that level. The fixture is consistent with this interpretation. A positive `timer` and `cnt` together are covered by a synthetic regression test only. Parser v1 retains the count and creates one timer for that row.
+
+## Catalog coverage
+- Of the 283 distinct `data` IDs in parser v1 entries, **72 remain unnamed**. These comprise 38 decorations, 31 obstacles (10 in `obstacles` and 21 in `obstacles2`), 2 equipment IDs (`90000062`, `90000063`) and 1 building in `buildings2` (`1000047`). All are untimed in this snapshot.
+- A recursive count of every `data` field gives 295 distinct IDs, 81 unnamed. The additional 12 are inside `buildings[].types` and its `modules` arrays. The catalog covers the 3 type IDs. The 9 module IDs (`102000033` through `102000041`) are unnamed. Parser v1 stops at the enclosing building entry and reports `types` as an extra field.
 - Cross-check against independent community mappings: ClashKingAssets static data and the `stokonn/COCwidgt` catalogue both resolve `1000106` (Squad Barracks) and `4000195`–`4000197` (Barch Squad, Giant Wizard Squad, Wall Breaker Squad). They disagree on `1000047` (B.O.B Control Hut vs B.O.T.O's Shack), so it stays unnamed.
-- `cnt` semantics are community-documented: a row with `cnt` stands for that many idle copies at the level, while a row with a `timer` is one upgrading instance (ClashClock guide; `coc-tracker` parser). The fixture agrees: none of its 9 timed entries carries `cnt`.
 
 ## Still required for verified schema support
-- An official or two-source cross-check for the remaining unnamed IDs (cosmetic and equipment entries plus `1000047`).
+- Official evidence or agreement between independent sources for the unnamed IDs, including the disputed building name. The fixture establishes its section only.
 - A decision on versioning if Supercell changes the shape; parser v1 is the current structural contract.
 
 The fixture removes the "no real export" gap, but the schema is still undocumented by Supercell: keep the export labeled `Experimental` and keep manual timer entry working.
@@ -48,7 +51,7 @@ The fixture removes the "no real export" gap, but the schema is still undocument
 Export is a point-in-time snapshot. Local countdowns are calculated from stored absolute finish timestamps. Re-import or manually correct after potion use, speedups, or starting new activity.
 
 ## Implemented parser contract (Experimental, parser v1)
-`data/importer/CocExportParser` is a strict structural parser. It does not assume any top-level section names because none are confirmed:
+`data/importer/CocExportParser` discovers entries structurally. Section names inform village and category suggestions after parsing.
 
 - Walks the JSON tree and treats an object containing `data`, `lvl`, `cnt`, or `timer` as an entry.
 - Requires `data` to be a non-negative integer. `lvl`, `cnt`, and `timer` must be non-negative integers when present; `timer` entries above ten years are rejected.
@@ -56,10 +59,7 @@ Export is a point-in-time snapshot. Local countdowns are calculated from stored 
 - Groups entries by their JSON path and keeps only entries with `timer > 0` as active upgrades. Unknown entry fields are reported in the preview, not silently discarded.
 - Reads the root `timestamp` (seconds) when present and rejects a non-integer value. Finish times are `timestamp + timer`; without a timestamp the import time is used and confidence drops to low.
 - Maps `data` IDs to names and Home Village / Builder Base through `CocDataCatalog`, derived from the MIT-licensed `clash-of-clans-data` 0.19.1 package. Cross-check: the pghant gist had 117 common IDs, 113 identical and 4 name divergences (2 pet IDs swapped, 2 labels); the updated rahulkhatri137 fork had 189 common IDs, all identical. GoblinsFarm data has no `dataId` field, so it cannot confirm IDs. ClashKingAssets static data and the stokonn/COCwidgt catalogue independently confirmed `1000106` and `4000195`–`4000197`. See `docs/THIRD_PARTY_NOTICES.md`.
-- Suggests a village per section from the catalog, then from the confirmed section type (`*2` is Builder Base). The user can override; an unknown section still requires an explicit choice. An assignment that would violate a domain invariant (for example a `pets` section assigned to Builder Base) is rejected in the preview with a clear message before any timer is built.
-- Derives the category from the section type: `buildings`/`traps`/`heroes` = builder, `units`/`spells`/`siege_machines` = laboratory, `pets` = Pet House, Builder Base structures = Master Builder, Builder Base units = Star Laboratory. Unknown sections stay `OTHER`.
-- Confidence is medium when both the catalog row and the export timestamp are known, otherwise low. Source is `coc-export`.
-- Retains `cnt` on the parsed entry but does not expand it into multiple timers: the community-documented meaning is idle copies at that level, and a timed row is one upgrading instance.
-- Re-import replaces existing `coc-export` rows in one Room transaction. Manual timers are kept, but a correction made to an imported row is replaced by the next import. A parse or insert failure leaves the previous rows intact.
-
-Still unverified: the official schema and the unnamed cosmetic/equipment IDs. The catalog is community-derived, not an official Supercell schema. A real export fixture now backs the parser tests (`export_2026_12_v1.json`).
+- A section gets a village suggestion when its known IDs agree. With no known IDs, a `2` suffix suggests Builder Base and a recognized Home Village section suggests Home Village. Conflicting catalog villages or an unresolved section require a choice. The preview rejects a Builder Base assignment for `pets`.
+- In Home Village, `buildings`, `traps` and `heroes` map to builders, `units`, `spells` and `siege_machines` to the Laboratory, and `pets` to the Pet House. Other Home Village sections use `OTHER`. For Builder Base, names starting with `units` map to the Star Laboratory. Other accepted named sections default to Master Builder. These defaults do not verify an unknown ID's identity.
+- An unknown timed ID keeps the label `Data #<id>` and low confidence even with an export timestamp. Known IDs with a timestamp get medium confidence. Repeated timed IDs in one section receive occurrence suffixes such as `(1)` and `(2)`.
+- A parse failure produces no preview to apply. A confirmed import replaces all `coc-export` rows in one Room transaction, including any manual corrections to those rows. A confirmed snapshot with no active timers clears the imported rows. Separate manual timers survive. If an insert conflicts with a manual timer's village, category and item name, Room rolls back the deletion and any earlier inserts in that transaction.
