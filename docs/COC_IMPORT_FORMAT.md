@@ -19,9 +19,9 @@ Parser v1 is **Experimental**. It supports the structure observed in a sanitized
 - Community sources (ClashClock guide and `coc-tracker` parser) describe `cnt` as idle copies at that level. The fixture is consistent with this interpretation. A positive `timer` and `cnt` together are covered by a synthetic regression test only. Parser v1 retains the count and creates one timer for that row.
 
 ## Catalog coverage
-- Of the 283 distinct `data` IDs in parser v1 entries, **72 remain unnamed**. These comprise 38 decorations, 31 obstacles (10 in `obstacles` and 21 in `obstacles2`), 2 equipment IDs (`90000062`, `90000063`) and 1 building in `buildings2` (`1000047`). All are untimed in this snapshot.
-- A recursive count of every `data` field gives 295 distinct IDs, 81 unnamed. The additional 12 are inside `buildings[].types` and its `modules` arrays. The catalog covers the 3 type IDs. The 9 module IDs (`102000033` through `102000041`) are unnamed. Parser v1 stops at the enclosing building entry and reports `types` as an extra field.
-- Cross-check against independent community mappings: ClashKingAssets static data and the `stokonn/COCwidgt` catalogue both resolve `1000106` (Squad Barracks) and `4000195`–`4000197` (Barch Squad, Giant Wizard Squad, Wall Breaker Squad). They disagree on `1000047` (B.O.B Control Hut vs B.O.T.O's Shack), so it stays unnamed.
+- Of the 283 distinct `data` IDs in parser v1 entries, **71 remain unnamed**. These comprise 38 decorations, 31 obstacles (10 in `obstacles` and 21 in `obstacles2`) and 2 equipment IDs (`90000062`, `90000063`). All are untimed in this snapshot.
+- A recursive count of every `data` field gives 295 distinct IDs, 80 unnamed. The additional 12 are inside `buildings[].types` and its `modules` arrays. The catalog covers the 3 type IDs. The 9 module IDs (`102000033` through `102000041`) are unnamed. Parser v1 stops at the enclosing building entry and reports `types` as an extra field.
+- ClashKingAssets and `stokonn/COCwidgt` both resolve `1000106` (Squad Barracks) and `4000195`–`4000197` (Barch Squad, Giant Wizard Squad, Wall Breaker Squad). They disagree on `1000047` in `buildings2`. The catalog uses the provisional name B.O.T.O's Shack from the rahulkhatri137 gist. Another community label is B.O.B Control Hut.
 
 ## Still required for verified schema support
 - Official evidence or agreement between independent sources for the unnamed IDs, including the disputed building name. The fixture establishes its section only.

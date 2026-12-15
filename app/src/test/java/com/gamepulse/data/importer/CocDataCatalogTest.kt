@@ -20,6 +20,9 @@ class CocDataCatalogTest {
         val battleMachine = CocDataCatalog.item(28000003)
         assertEquals("Battle Machine", battleMachine?.name)
         assertEquals(VillageType.BUILDER_BASE, battleMachine?.village)
+        val botoShack = CocDataCatalog.item(1000047)
+        assertEquals("B.O.T.O's Shack", botoShack?.name)
+        assertEquals(VillageType.BUILDER_BASE, botoShack?.village)
     }
 
     @Test
