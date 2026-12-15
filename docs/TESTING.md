@@ -75,3 +75,13 @@ Compose UI:
 Run with `./gradlew :app:connectedDebugAndroidTest` on a device or emulator. Only
 `Instrumented Tests` runs the API 34 emulator in CI and uploads the available HTML
 and XML results as `connected-test-reports`, including on failure.
+
+## Manual battery/background checks (physical device)
+
+CI checks alarm scheduling. Test Doze and vendor battery restrictions on a phone
+when notification or timer behavior changes. See [Battery testing](BATTERY_TESTING.md).
+- Set battery usage for GamePulse to "Restricted" (or enable an OEM "deep sleep" mode), schedule a reminder, lock the phone, and confirm it still arrives (it may be late).
+- Toggle exact-alarm permission off and confirm Settings explains the inexact fallback and reminders still schedule.
+- Reboot with a pending reminder and confirm it is rescheduled.
+- Change the date, time, or timezone and confirm reminders are replanned.
+- Force-stop the app and confirm reminders resume after reopening it.
