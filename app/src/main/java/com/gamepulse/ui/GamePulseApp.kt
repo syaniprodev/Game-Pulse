@@ -11,9 +11,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -66,14 +66,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -137,8 +139,6 @@ import com.gamepulse.domain.reminder.ReminderPlanner
 import com.gamepulse.domain.sync.SourceFreshness
 import com.gamepulse.domain.timer.UpgradeTimerEngine
 import com.gamepulse.domain.timer.UpgradeTimerState
-import com.gamepulse.ui.theme.GamePulseType
-import com.gamepulse.ui.theme.LiveAmber
 import com.gamepulse.ui.theme.gamePulseColorScheme
 import java.time.Instant
 import java.time.LocalDate
@@ -151,12 +151,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class AppTab(val label: String) {
-    HOME("Home"),
-    GENSHIN("Genshin"),
-    WUWA("WuWa"),
-    CLASH("Clash"),
-    SETTINGS("Settings")
+private enum class AppTab(val label: String, val glyph: String) {
+    HOME("Home", "⌂"),
+    GENSHIN("Genshin", "✦"),
+    WUWA("WuWa", "〰"),
+    CLASH("Clash", "♜"),
+    SETTINGS("Settings", "⚙")
 }
 
 private enum class ThemeMode(val label: String) {
@@ -164,9 +164,9 @@ private enum class ThemeMode(val label: String) {
 }
 
 private enum class GlassMode(val title: String, val subtitle: String) {
-    MINIMAL("Minimal", "Permukaan hampir solid, tanpa ambient"),
-    BALANCE("Balance", "Transparansi dan glow tipis"),
-    FULL("Full", "Transparansi lebih kuat, glow lebih dalam")
+    MINIMAL("Minimal", "Clean, blur/glow sangat tipis"),
+    BALANCE("Balance", "Glass, gradient, dan glow seimbang"),
+    FULL("Full", "Transparansi dan ambient glow lebih kuat")
 }
 
 private data class GameAccent(val primary: Color, val secondary: Color)
@@ -234,19 +234,20 @@ fun GamePulseApp() {
     val selectedTab = AppTab.valueOf(selectedTabName)
 
     MaterialTheme(colorScheme = gamePulseColorScheme(darkTheme)) {
-        val textColor = MaterialTheme.colorScheme.onBackground
-        val subColor = MaterialTheme.colorScheme.onSurfaceVariant
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            GradientBackdrop(darkTheme = darkTheme, mode = glassMode)
+        val bg = if (darkTheme) Color(0xFF080D18) else Color(0xFFF0F4FB)
+        val textColor = if (darkTheme) Color(0xFFF4F7FF) else Color(0xFF111B2C)
+        val subColor = if (darkTheme) Color(0xFF9EABC2) else Color(0xFF5F6C82)
+        Box(Modifier.fillMaxSize().background(bg)) {
+            AmbientBackground(darkTheme = darkTheme, mode = glassMode)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 18.dp)
                     .padding(bottom = 96.dp)
             ) {
                 AppHeader(textColor = textColor, subColor = subColor)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
                 AnimatedContent(
                     targetState = selectedTab,
                     label = "main-tab-transition",
@@ -326,6 +327,7 @@ fun GamePulseApp() {
             }
             MorphingPillNavigation(
                 selected = selectedTab,
+                darkTheme = darkTheme,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 12.dp)
@@ -335,36 +337,54 @@ fun GamePulseApp() {
 }
 
 @Composable
-private fun GradientBackdrop(darkTheme: Boolean, mode: GlassMode) {
-    val strength = when (mode) {
+private fun AmbientBackground(darkTheme: Boolean, mode: GlassMode) {
+    if (mode == GlassMode.MINIMAL) return
+    val alpha = when (mode) {
         GlassMode.MINIMAL -> 0f
-        GlassMode.BALANCE -> 0.05f
-        GlassMode.FULL -> 0.09f
+        GlassMode.BALANCE -> if (darkTheme) 0.16f else 0.28f
+        GlassMode.FULL -> if (darkTheme) 0.27f else 0.38f
     }
-    if (strength == 0f) return
-    val shade = if (darkTheme) Color.Black else Color(0xFF1B1F27)
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color.Transparent, shade.copy(alpha = strength))
-                )
-            )
-    )
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .size(300.dp)
+                .align(Alignment.TopStart)
+                .offsetCompat(x = (-115).dp, y = (-90).dp)
+                .blur(if (mode == GlassMode.FULL) 74.dp else 56.dp)
+                .background(Color(0xFF347DFF).copy(alpha = alpha), CircleShape)
+        )
+        Box(
+            Modifier
+                .size(320.dp)
+                .align(Alignment.TopEnd)
+                .offsetCompat(x = 120.dp, y = 140.dp)
+                .blur(if (mode == GlassMode.FULL) 84.dp else 62.dp)
+                .background(Color(0xFFB36BFF).copy(alpha = alpha * 0.82f), CircleShape)
+        )
+        Box(
+            Modifier
+                .size(300.dp)
+                .align(Alignment.BottomCenter)
+                .offsetCompat(x = 0.dp, y = 160.dp)
+                .blur(if (mode == GlassMode.FULL) 88.dp else 64.dp)
+                .background(Color(0xFF36CFA7).copy(alpha = alpha * 0.78f), CircleShape)
+        )
+    }
 }
+
+private fun Modifier.offsetCompat(x: Dp, y: Dp): Modifier = this.offset(x = x, y = y)
 
 @Composable
 private fun AppHeader(textColor: Color, subColor: Color) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("GamePulse", color = textColor, style = GamePulseType.title)
-            Text("Resin, Waveplate, dan timer upgrade", color = subColor, style = GamePulseType.caption)
+            Text("GamePulse", color = textColor, fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
+            Text("Your game activity, in one place", color = subColor, fontSize = 12.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(LiveAmber))
+            Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFE9A94E)))
             Spacer(Modifier.width(6.dp))
-            Text("Lokal", color = subColor, style = GamePulseType.meta)
+            Text("Lokal", color = subColor, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
         }
     }
 }
@@ -372,129 +392,64 @@ private fun AppHeader(textColor: Color, subColor: Color) {
 @Composable
 private fun MorphingPillNavigation(
     selected: AppTab,
+    darkTheme: Boolean,
     modifier: Modifier = Modifier,
     onSelect: (AppTab) -> Unit
 ) {
-    val surface = MaterialTheme.colorScheme.surface
-    val outline = MaterialTheme.colorScheme.outline
+    val fill = if (darkTheme) Color(0xE619263B) else Color(0xEAFBFCFF)
+    val border = if (darkTheme) Color.White.copy(alpha = 0.16f) else Color(0xFFB8C5D9)
     Surface(
-        modifier = modifier,
-        color = surface.copy(alpha = 0.94f),
+        modifier = modifier.shadow(22.dp, CircleShape),
+        color = fill,
         shape = CircleShape,
-        border = androidx.compose.foundation.BorderStroke(1.dp, outline)
+        border = androidx.compose.foundation.BorderStroke(1.dp, border)
     ) {
         Row(
-            Modifier.padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AppTab.entries.forEach { tab ->
                 val active = selected == tab
                 val width by animateDpAsState(
-                    targetValue = if (active) 108.dp else 52.dp,
-                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    targetValue = if (active) 104.dp else 48.dp,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
                     label = "nav-width-${tab.name}"
                 )
+                val activeColor = if (darkTheme) Color.White else Color(0xFF16243A)
+                val inactiveColor = if (darkTheme) Color(0xFFB5C2D8) else Color(0xFF6C7890)
                 Row(
                     modifier = Modifier
                         .width(width)
                         .height(48.dp)
                         .clip(CircleShape)
-                        .background(if (active) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-                        .border(
-                            1.dp,
-                            if (active) outline else Color.Transparent,
-                            CircleShape
-                        )
+                        .background(if (active) Color(0xFF477FD4).copy(alpha = if (darkTheme) 0.36f else 0.17f) else Color.Transparent)
                         .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) })
                         .semantics { contentDescription = tab.label }
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    TabIcon(
-                        tab = tab,
-                        tint = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clearAndSetSemantics { }
+                    Text(
+                        tab.glyph,
+                        modifier = Modifier.clearAndSetSemantics { },
+                        color = if (active) activeColor else inactiveColor,
+                        fontSize = 19.sp
                     )
                     if (active) {
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             tab.label,
                             modifier = Modifier.clearAndSetSemantics { },
-                            color = MaterialTheme.colorScheme.onSurface,
-                            style = GamePulseType.label,
+                            color = activeColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Clip
                         )
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun TabIcon(tab: AppTab, tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(18.dp)) {
-        val stroke = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val w = size.width
-        val h = size.height
-        val path = Path()
-        when (tab) {
-            AppTab.HOME -> {
-                path.moveTo(w * 0.18f, h * 0.52f)
-                path.lineTo(w * 0.5f, h * 0.22f)
-                path.lineTo(w * 0.82f, h * 0.52f)
-                path.lineTo(w * 0.82f, h * 0.82f)
-                path.lineTo(w * 0.58f, h * 0.82f)
-                path.lineTo(w * 0.58f, h * 0.62f)
-                path.lineTo(w * 0.42f, h * 0.62f)
-                path.lineTo(w * 0.42f, h * 0.82f)
-                path.lineTo(w * 0.18f, h * 0.82f)
-                path.close()
-            }
-            AppTab.GENSHIN -> {
-                val cx = w / 2f
-                val cy = h / 2f
-                path.moveTo(cx, h * 0.12f)
-                path.quadraticBezierTo(cx + w * 0.06f, cy - h * 0.06f, w * 0.88f, cy)
-                path.quadraticBezierTo(cx + w * 0.06f, cy + h * 0.06f, cx, h * 0.88f)
-                path.quadraticBezierTo(cx - w * 0.06f, cy + h * 0.06f, w * 0.12f, cy)
-                path.quadraticBezierTo(cx - w * 0.06f, cy - h * 0.06f, cx, h * 0.12f)
-                path.close()
-            }
-            AppTab.WUWA -> {
-                path.moveTo(w * 0.12f, h * 0.38f)
-                path.quadraticBezierTo(w * 0.31f, h * 0.14f, w * 0.5f, h * 0.38f)
-                path.quadraticBezierTo(w * 0.69f, h * 0.62f, w * 0.88f, h * 0.38f)
-                path.moveTo(w * 0.12f, h * 0.64f)
-                path.quadraticBezierTo(w * 0.31f, h * 0.4f, w * 0.5f, h * 0.64f)
-                path.quadraticBezierTo(w * 0.69f, h * 0.88f, w * 0.88f, h * 0.64f)
-            }
-            AppTab.CLASH -> {
-                path.moveTo(w * 0.5f, h * 0.14f)
-                path.lineTo(w * 0.82f, h * 0.28f)
-                path.lineTo(w * 0.82f, h * 0.52f)
-                path.quadraticBezierTo(w * 0.82f, h * 0.78f, w * 0.5f, h * 0.88f)
-                path.quadraticBezierTo(w * 0.18f, h * 0.78f, w * 0.18f, h * 0.52f)
-                path.lineTo(w * 0.18f, h * 0.28f)
-                path.close()
-            }
-            AppTab.SETTINGS -> {
-                path.moveTo(w * 0.14f, h * 0.3f)
-                path.lineTo(w * 0.86f, h * 0.3f)
-                path.moveTo(w * 0.14f, h * 0.5f)
-                path.lineTo(w * 0.86f, h * 0.5f)
-                path.moveTo(w * 0.14f, h * 0.7f)
-                path.lineTo(w * 0.86f, h * 0.7f)
-            }
-        }
-        drawPath(path, color = tint, style = stroke)
-        if (tab == AppTab.SETTINGS) {
-            drawCircle(tint, radius = 2.dp.toPx(), center = Offset(w * 0.62f, h * 0.3f))
-            drawCircle(tint, radius = 2.dp.toPx(), center = Offset(w * 0.38f, h * 0.5f))
-            drawCircle(tint, radius = 2.dp.toPx(), center = Offset(w * 0.56f, h * 0.7f))
         }
     }
 }
@@ -507,11 +462,11 @@ private fun HomeScreen(
     subColor: Color,
     onNavigate: (AppTab) -> Unit
 ) {
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item {
             Column {
-                Text("Ringkasan", color = textColor, style = GamePulseType.title)
-                Text("Resource dan timer tiga game", color = subColor, style = GamePulseType.caption)
+                Text("Overview", color = textColor, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Ringkasan resource dan progres game", color = subColor, fontSize = 12.sp)
             }
         }
         item {
@@ -539,7 +494,7 @@ private fun HomeScreen(
                 glassMode = glassMode,
                 textColor = textColor,
                 subColor = subColor,
-                footer = "Waveplate Crystal belum disambungkan",
+                footer = "Waveplate Crystal · data belum disambungkan",
                 onClick = { onNavigate(AppTab.WUWA) }
             )
         }
@@ -547,30 +502,30 @@ private fun HomeScreen(
             GlassCard(glassMode, accents.getValue("Clash"), Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Clash of Clans", color = textColor, style = GamePulseType.headline)
-                        Text("Upgrade Home Village dan Builder Base", color = subColor, style = GamePulseType.caption)
+                        Text("Clash of Clans", color = textColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("Village upgrade overview", color = subColor, fontSize = 11.sp)
                     }
                     DemoBadge()
                 }
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SmallMetric("3", "Aktif", textColor, Modifier.weight(1f))
-                    SmallMetric("2", "Tersedia", textColor, Modifier.weight(1f))
-                    SmallMetric("05:32", "Selesai berikut", textColor, Modifier.weight(1f))
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallMetric("3", "Active", accents.getValue("Clash").primary, Modifier.weight(1f))
+                    SmallMetric("2", "Available", textColor, Modifier.weight(1f))
+                    SmallMetric("05:32", "Next finish", textColor, Modifier.weight(1f), isTime = true)
                 }
                 Spacer(Modifier.height(12.dp))
-                TextButton(onClick = { onNavigate(AppTab.CLASH) }) { Text("Buka monitor Clash") }
+                TextButton(onClick = { onNavigate(AppTab.CLASH) }) {
+                    Text("Buka monitor Clash", color = textColor, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
             }
         }
         item {
-            Text(
-                "Data contoh. Sinkronisasi API, import, dan timer langsung belum tersambung.",
-                color = subColor,
-                style = GamePulseType.label
-            )
+            Text("Preview data only. API sync, imports, and live timers are not connected yet.", color = subColor, fontSize = 10.sp)
         }
     }
 }
+
+private val timeStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 24.sp, fontFeatureSettings = "tnum")
 
 @Composable
 private fun ResourceCard(
@@ -588,28 +543,26 @@ private fun ResourceCard(
 ) {
     GlassCard(glassMode, accent, Modifier.fillMaxWidth().clickable(role = Role.Button) { onClick() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(accent.primary))
-            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = textColor, style = GamePulseType.headline)
-                Text(subtitle, color = subColor, style = GamePulseType.caption)
+                Text(title, color = textColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(subtitle, color = subColor, fontSize = 11.sp)
             }
             DemoBadge()
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             ResourceRing(current.toFloat() / maximum, current.toString(), "/ $maximum", accent, textColor)
-            Spacer(Modifier.width(20.dp))
+            Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
-                Text(fullIn, color = textColor, style = GamePulseType.readoutLarge)
-                Text("penuh dalam", color = subColor, style = GamePulseType.label)
-                Spacer(Modifier.height(8.dp))
-                Text("${maximum - current} sisa", color = subColor, style = GamePulseType.body)
+                Text(fullIn, color = textColor, style = timeStyle)
+                Text("estimated until full", color = subColor, fontSize = 11.sp)
+                Spacer(Modifier.height(7.dp))
+                Text("${maximum - current} remaining", color = accent.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         if (footer.isNotBlank()) {
-            Spacer(Modifier.height(12.dp))
-            Text(footer, color = subColor, style = GamePulseType.label)
+            Spacer(Modifier.height(10.dp))
+            Text(footer, color = subColor, fontSize = 10.sp)
         }
     }
 }
@@ -650,7 +603,7 @@ private fun ResourceDetailScreen(
             GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     if (snapshot == null) {
-                        StatusBadge("Belum ada data", subColor)
+                        StatusBadge("BELUM ADA DATA", subColor)
                     } else {
                         StatusBadge(effectiveStatus?.name ?: snapshot.syncStatus.name, accent.primary)
                     }
@@ -881,7 +834,7 @@ private fun ClashScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("$village · active upgrades", color = textColor, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                StatusBadge("${villageTimers.size} timer", accent.primary)
+                StatusBadge("${villageTimers.size} TIMER", accent.primary)
             }
         }
         if (villageTimers.isEmpty()) {
@@ -1066,22 +1019,22 @@ private fun UpgradeTimerCard(
     GlassCard(glassMode, accent, Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(timer.category.toLabel(), color = textColor, style = GamePulseType.headline)
-                Text(timer.itemName, color = subColor, style = GamePulseType.caption)
+                Text(timer.category.toLabel(), color = textColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(timer.itemName, color = subColor, fontSize = 11.sp)
             }
-            Text(remaining, color = textColor, style = GamePulseType.readout)
+            Text(remaining, color = accent.primary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
         }
         Spacer(Modifier.height(12.dp))
         val animated by animateFloatAsState(progress.coerceIn(0f, 1f), label = "upgrade-progress-${timer.id}")
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(textColor.copy(alpha = 0.09f))) {
-            Box(Modifier.fillMaxWidth(animated).height(6.dp).clip(CircleShape).background(accent.primary))
+        Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(textColor.copy(alpha = 0.09f))) {
+            Box(Modifier.fillMaxWidth(animated).height(7.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(accent.primary, accent.secondary))))
         }
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Selesai ${formatTimestamp(timer.finishAt)} · ${timer.sourceId}",
                 color = subColor,
-                style = GamePulseType.meta,
+                fontSize = 9.sp,
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = onCorrect) { Text("Koreksi") }
@@ -1449,17 +1402,21 @@ private fun ProviderClassification.toLabel(): String = when (this) {
 }
 
 private fun ProviderAvailability.toLabel(): String = when (this) {
-    ProviderAvailability.AVAILABLE -> "Tersedia"
-    ProviderAvailability.CREDENTIALS_REQUIRED -> "Butuh kredensial"
-    ProviderAvailability.UNAVAILABLE -> "Tidak tersedia"
+    ProviderAvailability.AVAILABLE -> "TERSEDIA"
+    ProviderAvailability.CREDENTIALS_REQUIRED -> "BUTUH KREDENSIAL"
+    ProviderAvailability.UNAVAILABLE -> "TIDAK TERSEDIA"
 }
 
 @Composable
 private fun StatusBadge(label: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = color, style = GamePulseType.label)
+    Box(
+        Modifier
+            .clip(CircleShape)
+            .background(color.copy(alpha = 0.15f))
+            .border(1.dp, color.copy(alpha = 0.48f), CircleShape)
+            .padding(horizontal = 9.dp, vertical = 4.dp)
+    ) {
+        Text(label, color = color, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
     }
 }
 
@@ -1777,7 +1734,6 @@ private fun AccentEditor(
     }
 }
 
-@Suppress("UNUSED_PARAMETER")
 @Composable
 private fun GlassCard(
     mode: GlassMode,
@@ -1785,24 +1741,42 @@ private fun GlassCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val surfaceAlpha = when (mode) {
-        GlassMode.MINIMAL -> 0.97f
-        GlassMode.BALANCE -> 0.88f
-        GlassMode.FULL -> 0.76f
+    val (surfaceAlpha, edgeAlpha, glowAlpha, elevation) = when (mode) {
+        GlassMode.MINIMAL -> listOf(0.94f, 0.10f, 0.04f, 3f)
+        GlassMode.BALANCE -> listOf(0.78f, 0.24f, 0.13f, 8f)
+        GlassMode.FULL -> listOf(0.63f, 0.42f, 0.25f, 14f)
     }
-    val edgeAlpha = when (mode) {
-        GlassMode.MINIMAL -> 0.5f
-        GlassMode.BALANCE -> 0.8f
-        GlassMode.FULL -> 1f
-    }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(26.dp)
     Column(
         modifier
+            .shadow(elevation.dp, shape)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surface.copy(alpha = surfaceAlpha))
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = edgeAlpha), shape)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = surfaceAlpha * 0.19f),
+                        Color(0xFF6B8FCD).copy(alpha = surfaceAlpha * 0.08f),
+                        Color.White.copy(alpha = surfaceAlpha * 0.035f)
+                    )
+                )
+            )
+            .border(
+                androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = edgeAlpha + 0.12f),
+                            accent.primary.copy(alpha = edgeAlpha),
+                            Color.White.copy(alpha = edgeAlpha * 0.35f)
+                        )
+                    )
+                ),
+                shape
+            )
+            .background(accent.primary.copy(alpha = glowAlpha * 0.055f))
+            .padding(17.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
         content = content
     )
 }
@@ -1814,13 +1788,13 @@ private fun ResourceRing(
     suffix: String,
     accent: GameAccent,
     textColor: Color,
-    size: Dp = 96.dp,
+    size: Dp = 94.dp,
     modifier: Modifier = Modifier
 ) {
     val animated by animateFloatAsState(progress.coerceIn(0f, 1f), label = "resource-ring")
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = 6.dp.toPx()
+            val stroke = 8.dp.toPx()
             val inset = stroke / 2f
             drawArc(
                 color = textColor.copy(alpha = 0.10f),
@@ -1829,10 +1803,10 @@ private fun ResourceRing(
                 useCenter = false,
                 topLeft = Offset(inset, inset),
                 size = androidx.compose.ui.geometry.Size(this.size.width - stroke, this.size.height - stroke),
-                style = Stroke(stroke)
+                style = Stroke(stroke, cap = StrokeCap.Round)
             )
             drawArc(
-                color = accent.primary,
+                brush = Brush.sweepGradient(listOf(accent.primary, accent.secondary, accent.primary)),
                 startAngle = -90f,
                 sweepAngle = 360f * animated,
                 useCenter = false,
@@ -1842,35 +1816,34 @@ private fun ResourceRing(
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, color = textColor, style = GamePulseType.readout.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium))
-            Text(suffix, color = textColor.copy(alpha = 0.62f), style = GamePulseType.meta)
+            Text(value, color = textColor, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(suffix, color = textColor.copy(alpha = 0.62f), fontSize = 9.sp)
         }
     }
 }
 
 @Composable
-private fun SmallMetric(value: String, label: String, color: Color, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(
-            value,
-            color = color,
-            style = GamePulseType.readout.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
-            maxLines = 1
-        )
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = GamePulseType.label, maxLines = 1)
+private fun SmallMetric(value: String, label: String, color: Color, modifier: Modifier = Modifier, isTime: Boolean = false) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (isTime) {
+            Text(value, color = color, style = timeStyle, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        } else {
+            Text(value, color = color, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Text(label, color = color.copy(alpha = 0.65f), fontSize = 9.sp, maxLines = 1)
     }
 }
 
 @Composable
 private fun DemoBadge() {
-    val shape = RoundedCornerShape(4.dp)
     Box(
         Modifier
-            .clip(shape)
-            .border(1.dp, MaterialTheme.colorScheme.outline, shape)
-            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .clip(CircleShape)
+            .background(Color(0xFFFFB547).copy(alpha = 0.15f))
+            .border(1.dp, Color(0xFFFFB547).copy(alpha = 0.48f), CircleShape)
+            .padding(horizontal = 9.dp, vertical = 4.dp)
     ) {
-        Text("DEMO", color = MaterialTheme.colorScheme.onSurfaceVariant, style = GamePulseType.meta, letterSpacing = 0.5.sp)
+        Text("DEMO", color = Color(0xFFFFC46B), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
     }
 }
 
